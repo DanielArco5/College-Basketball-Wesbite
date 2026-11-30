@@ -11,7 +11,7 @@ Most of it updates itself. This is what you do by hand, and where.
 | Box scores, player stats, yesterday's late games | Once a day, in the first run after 3 a.m. ET; retried by the next run if it fails | GitHub → Actions → **Daily update** |
 | Scores and top scorers in the ticker | Live, every 2 minutes | Nothing to do |
 | X posts: yesterday's hot and cold shooters | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
-| X posts: an unusual team shot chart | Every third day, first run after noon ET | Same |
+| X posts: the day's team shot chart (a team that played yesterday) | Once a day, first run after noon ET | Same |
 
 To run either job now: Actions → pick the job → **Run workflow**. Running
 Daily update by hand also pulls in today's games that have finished.
@@ -93,8 +93,9 @@ npm run tweet -- chart --team "Alabama"
 
 Add `--post` to send that one by hand. To change the rules: the shot
 minimum is `MIN_SHOTS` in `scripts/tweet/shooters.ts`; how often a chart
-goes out is `CHART_EVERY_DAYS` in `scripts/tweet.ts`. Posts carry no
-links on purpose: X charges 20 cents for a post with a link.
+goes out is `CHART_EVERY_DAYS` in `scripts/tweet.ts`. Each post ends
+with a link to the site; X charged 20 cents for a post with a link when
+this was written.
 
 ## Change code or design
 

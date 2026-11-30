@@ -87,6 +87,27 @@ export async function shootersPost(
 
 // ── Data ───────────────────────────────────────────────────────────────
 
+/** Every team that played a game with shots on `day`, Eastern time. */
+export async function teamsPlayingOn(db: SupabaseClient, season: number, day: string) {
+  const from = new Date(Date.parse(`${day}T00:00:00Z`)).toISOString();
+  const to = new Date(Date.parse(`${day}T00:00:00Z`) + 36 * 3_600_000).toISOString();
+  const { data, error } = await db
+    .from("games")
+    .select("start_date,home_team_id,away_team_id")
+    .eq("season", season)
+    .eq("shots_ingested", true)
+    .gte("start_date", from)
+    .lt("start_date", to);
+  if (error) throw new Error(error.message);
+  const out = new Set<number>();
+  for (const g of data ?? []) {
+    if (easternDay(new Date(g.start_date)) !== day) continue;
+    if (g.home_team_id != null) out.add(g.home_team_id);
+    if (g.away_team_id != null) out.add(g.away_team_id);
+  }
+  return out;
+}
+
 /** Ids of the season's games that tipped off on `day`, Eastern time. */
 async function gamesOn(db: SupabaseClient, season: number, day: string) {
   // A wide UTC window around the Eastern day, then the exact test.

@@ -3,7 +3,8 @@
  *
  *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
  *   npm run tweet -- shooters --date 2026-11-14
- *   npm run tweet -- chart                    # preview the next unusual team shot chart
+ *   npm run tweet -- chart                    # preview the shot chart for yesterday's games
+ *   npm run tweet -- chart --date 2026-11-14
  *   npm run tweet -- chart --team "Alabama"
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
@@ -14,8 +15,9 @@
  * `auto` posts whatever is due and nothing twice:
  *   shooters  once a day, for yesterday, from 6 a.m. Eastern, once the
  *             day's full import (scripts/due.ts) is done
- *   chart     every third day, from noon Eastern, a team not shown in
- *             the last 30 charts
+ *   chart     once a day, from noon Eastern, once the day's full import
+ *             is done: a team that played yesterday and hasn't been
+ *             shown in the last 30 charts
  * What's been posted is remembered in ingest_checkpoints (jobs
  * tweet:shooters and tweet:chart). Read-only otherwise, and no
  * CollegeBasketballData calls.
@@ -30,8 +32,8 @@ import { teamChartPost } from "./tweet/team-chart";
 import { postWithImage, xCredentials, xLength } from "./tweet/x";
 
 const SEASON = 2027;
-/** Days between team shot charts. */
-const CHART_EVERY_DAYS = 3;
+/** Days between team shot charts: one every day. */
+const CHART_EVERY_DAYS = 1;
 /** A team isn't charted again until this many other charts have run. */
 const CHART_NO_REPEAT = 30;
 
@@ -49,7 +51,7 @@ type ChartLog = { day: string; teams: number[] };
 async function main() {
   const kind = args[0];
   if (kind === "shooters") await shooters(option("--date") ?? easternDay(daysAgo(1)), false);
-  else if (kind === "chart") await chart(false);
+  else if (kind === "chart") await chart(false, option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "auto") await auto();
   else {
     console.error("Usage: npm run tweet -- shooters|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
@@ -98,7 +100,11 @@ async function auto() {
     const next = log.day ? addDays(log.day, CHART_EVERY_DAYS) : today;
     if (today < next) return console.log(`chart: next one is due ${next}.`);
     if (hour < 12) return console.log("chart: waiting until noon Eastern.");
-    await chart(true);
+    // Like the shooters: only once last night's late games are in.
+    if ((await checkpoint("daily:morning")) !== today) {
+      return console.log("chart: last night's games aren't all imported yet; next run.");
+    }
+    await chart(true, easternDay(daysAgo(1)));
   });
 
   if (failed) process.exit(1);
@@ -117,10 +123,17 @@ async function shooters(day: string, record: boolean) {
   if (sent && record) await setCheckpoint("tweet:shooters", day);
 }
 
-async function chart(record: boolean) {
+async function chart(record: boolean, day: string) {
   const log = await chartLog();
-  const post = await teamChartPost(db, SEASON, { skipTeams: log.teams, team: option("--team") });
-  if ("skip" in post) return console.log(`chart: nothing to post, ${post.skip}.`);
+  const post = await teamChartPost(db, SEASON, { skipTeams: log.teams, team: option("--team"), day });
+  if ("skip" in post) {
+    console.log(`chart: nothing to post, ${post.skip}.`);
+    // A day with no games is settled, not retried every hour.
+    if (record && POST) {
+      await setCheckpoint("tweet:chart", JSON.stringify({ day: easternDay(new Date()), teams: log.teams } satisfies ChartLog));
+    }
+    return;
+  }
   console.log(post.summary);
   const sent = await send(`chart-${post.slug}`, post.text, post.svg);
   if (sent && record) {

@@ -1,10 +1,13 @@
 /**
- * A team whose shot chart doesn't look like the rest of Division I.
+ * The day's shot chart: of the teams that played that day, the one whose
+ * shot chart looks least like the rest of Division I.
  *
  * "Unusual" is about what kind of shots a team takes: layups and dunks,
  * two-point jumpers, or threes. The measure is the share of its shots
  * that would have to change kind to match the D1 mix. The most unusual
- * team not charted lately gets the post.
+ * team that played that day, and hasn't been charted lately, gets the
+ * post. The chart is its season so far: one game is too few shots for a
+ * zone's color to mean anything.
  *
  * The kinds come from the play-by-play (a layup is scored as a layup),
  * not from where the shot was plotted. Plotting is loose near the basket:
@@ -41,6 +44,7 @@ import {
   type Zone,
 } from "../../lib/court";
 import { FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark, pct } from "./render";
+import { teamsPlayingOn } from "./shooters";
 import { SITE_URL } from "./x";
 
 /** Fewest shots for a team to be charted: about three games. */
@@ -88,7 +92,7 @@ export type TeamChartPost = { text: string; svg: string; summary: string; teamId
 export async function teamChartPost(
   db: SupabaseClient,
   season: number,
-  opts: { skipTeams: number[]; team?: string },
+  opts: { skipTeams: number[]; team?: string; day?: string },
 ): Promise<TeamChartPost | { skip: string }> {
   const d1 = await d1Baseline(db, season);
   const teams = await d1Teams(db);
@@ -108,18 +112,25 @@ export async function teamChartPost(
     }
   } else {
     const skip = new Set(opts.skipTeams);
+    // The day's chart comes from the teams that played that day.
+    const played = opts.day ? await teamsPlayingOn(db, season, opts.day) : null;
+    if (played && !played.size) return { skip: `no games with shots on ${opts.day}` };
     const shortlist = (await roughOddness(db, season, d1))
-      .filter((c) => teams.has(c.teamId) && !skip.has(c.teamId))
+      .filter((c) => teams.has(c.teamId) && !skip.has(c.teamId) && (!played || played.has(c.teamId)))
       .slice(0, SHORTLIST);
     const exact = await Promise.all(shortlist.map((c) => profile(db, season, c.teamId, d1)));
     pick = exact.filter((p) => p.shots >= MIN_SHOTS && chartable(p)).sort((a, b) => b.oddness - a.oddness)[0];
-    if (!pick) return { skip: `no unusual team with ${MIN_SHOTS} shots and reliable shot locations yet` };
+    if (!pick) {
+      return {
+        skip: `no team${opts.day ? ` that played on ${opts.day}` : ""} with ${MIN_SHOTS} shots and reliable shot locations`,
+      };
+    }
   }
 
   const team = teams.get(pick.teamId)!;
   const lines = headline(team.school, pick.mix, d1.mix);
   const text = [
-    `Shot chart: ${team.school}`,
+    `${opts.day && !opts.team ? "Shot chart of the day" : "Shot chart"}: ${team.school}`,
     "",
     ...lines,
     "",
