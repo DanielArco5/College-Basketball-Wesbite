@@ -376,7 +376,12 @@ async function main() {
     const to = args.to ?? `${season}-04-10`;
 
     if (args.resume) {
-      const { data } = await db.from("ingest_checkpoints").select("cursor").eq("job", job).single();
+      // A failed read must stop the run. It used to be ignored, which
+      // meant "no bookmark": the import started over from the first day
+      // of the season, one API call a day, dragging the bookmark back
+      // with it every time the database hiccuped.
+      const { data, error } = await db.from("ingest_checkpoints").select("cursor").eq("job", job).maybeSingle();
+      if (error) throw new Error(`Couldn't read the ${job} bookmark (${error.message}); not starting over.`);
       if (data?.cursor) {
         from = nextDay(data.cursor);
         console.log(`Resuming from ${from}`);

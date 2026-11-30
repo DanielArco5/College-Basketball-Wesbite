@@ -58,11 +58,17 @@ async function main() {
   // day that hasn't been played. If the last run already reached `to`,
   // fetch that day again instead: it may have been imported mid-evening.
   // Plays already loaded are skipped, so this costs one call, nothing more.
-  const { data: checkpoint } = await db
+  const { data: checkpoint, error: checkpointError } = await db
     .from("ingest_checkpoints")
     .select("cursor")
     .eq("job", `shots:${SEASON}`)
     .maybeSingle();
+  // Without the bookmark there's no telling where to resume; the next
+  // run tries again. Guessing "from the start" re-imports the season.
+  if (checkpointError) {
+    console.error(`Couldn't read the shot bookmark (${checkpointError.message}). Nothing imported; the next run retries.`);
+    process.exit(1);
+  }
   const range =
     checkpoint?.cursor && checkpoint.cursor >= to
       ? ["--from", to, "--to", to]
