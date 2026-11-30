@@ -1,0 +1,14 @@
+{
+  // The site is a static export: `npm run build` writes plain files to
+  // out/, and Cloudflare serves them as they are. There is no server
+  // code, so no "main" and no OpenNext adapter.
+  //
+  //   npm run build && npx wrangler deploy
+  "name": "cbb-website",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./out",
+    // Unknown paths get out/404.html with a 404 status.
+    "not_found_handling": "404-page"
+  }
+}
