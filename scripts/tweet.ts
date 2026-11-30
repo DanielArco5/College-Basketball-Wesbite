@@ -2,24 +2,24 @@
  * Posts for the site's X (Twitter) account.
  *
  *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
+ *   npm run tweet -- teams                    # ... and hot and cold shooting teams
  *   npm run tweet -- shooters --date 2026-11-14
- *   npm run tweet -- chart                    # preview the shot chart for yesterday's games
- *   npm run tweet -- chart --date 2026-11-14
- *   npm run tweet -- chart --team "Alabama"
+ *   npm run tweet -- chart --team "Alabama"   # a team's season shot chart (by hand only)
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
- * Without --post nothing is sent: the image and the text are written to
+ * Without --post nothing is sent: the images and the text are written to
  * tweet-previews/ to look at. With --post it goes out, and needs the four X_
  * values described in scripts/tweet/x.ts.
  *
- * `auto` posts whatever is due and nothing twice:
- *   shooters  once a day, for yesterday, from 6 a.m. Eastern, once the
- *             day's full import (scripts/due.ts) is done
- *   chart     once a day, from noon Eastern, once the day's full import
- *             is done: a team that played yesterday and hasn't been
- *             shown in the last 30 charts
+ * Each daily post is three images: the list of five hottest and five
+ * coldest, then the game shot chart of the hottest and of the coldest.
+ *
+ * `auto` posts whatever is due and nothing twice, each for yesterday and
+ * each once the day's full import (scripts/due.ts) is done:
+ *   shooters  from 6 a.m. Eastern
+ *   teams     from noon Eastern
  * What's been posted is remembered in ingest_checkpoints (jobs
- * tweet:shooters and tweet:chart). Read-only otherwise, and no
+ * tweet:shooters and tweet:teams). Read-only otherwise, and no
  * CollegeBasketballData calls.
  */
 
@@ -27,15 +27,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { toPng } from "./tweet/render";
-import { easternDay, shootersPost } from "./tweet/shooters";
+import { easternDay } from "./tweet/day";
+import { shootersPost, teamsPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
-import { postWithImage, xCredentials, xLength } from "./tweet/x";
+import { postWithImages, xCredentials, xLength } from "./tweet/x";
 
 const SEASON = 2027;
-/** Days between team shot charts: one every day. */
-const CHART_EVERY_DAYS = 1;
-/** A team isn't charted again until this many other charts have run. */
-const CHART_NO_REPEAT = 30;
 
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false },
@@ -46,15 +43,13 @@ const flag = (name: string) => args.includes(name);
 const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const POST = flag("--post");
 
-type ChartLog = { day: string; teams: number[] };
-
 async function main() {
   const kind = args[0];
-  if (kind === "shooters") await shooters(option("--date") ?? easternDay(daysAgo(1)), false);
-  else if (kind === "chart") await chart(false, option("--date") ?? easternDay(daysAgo(1)));
+  if (kind === "shooters" || kind === "teams") await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
+  else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "auto") await auto();
   else {
-    console.error("Usage: npm run tweet -- shooters|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
+    console.error("Usage: npm run tweet -- shooters|teams|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
     process.exit(1);
   }
 }
@@ -80,83 +75,66 @@ async function auto() {
     }
   };
 
-  await attempt("shooters", async () => {
-    const day = easternDay(daysAgo(1));
-    const posted = await checkpoint("tweet:shooters");
-    if (posted && posted >= day) return console.log(`shooters: ${day} already posted.`);
-    if (hour < 6) return console.log("shooters: waiting until 6 a.m. Eastern.");
-    // The once-a-day work (scripts/due.ts) re-imports yesterday after the
-    // late games (West Coast, Hawai'i) are over. Before it, the list
-    // could be missing a third of the night.
-    if ((await checkpoint("daily:morning")) !== easternDay(new Date())) {
-      return console.log("shooters: last night's games aren't all imported yet; next run.");
-    }
-    await shooters(day, true);
-  });
-
-  await attempt("chart", async () => {
-    const log = await chartLog();
-    const today = easternDay(new Date());
-    const next = log.day ? addDays(log.day, CHART_EVERY_DAYS) : today;
-    if (today < next) return console.log(`chart: next one is due ${next}.`);
-    if (hour < 12) return console.log("chart: waiting until noon Eastern.");
-    // Like the shooters: only once last night's late games are in.
-    if ((await checkpoint("daily:morning")) !== today) {
-      return console.log("chart: last night's games aren't all imported yet; next run.");
-    }
-    await chart(true, easternDay(daysAgo(1)));
-  });
+  // Players in the morning, teams at midday.
+  for (const [kind, from] of [["shooters", 6], ["teams", 12]] as const) {
+    await attempt(kind, async () => {
+      const day = easternDay(daysAgo(1));
+      const posted = await checkpoint(`tweet:${kind}`);
+      if (posted && posted >= day) return console.log(`${kind}: ${day} already posted.`);
+      if (hour < from) return console.log(`${kind}: waiting until ${from === 12 ? "noon" : `${from} a.m.`} Eastern.`);
+      // The once-a-day work (scripts/due.ts) re-imports yesterday after the
+      // late games (West Coast, Hawai'i) are over. Before it, the list
+      // could be missing a third of the night.
+      if ((await checkpoint("daily:morning")) !== easternDay(new Date())) {
+        return console.log(`${kind}: last night's games aren't all imported yet; next run.`);
+      }
+      await daily(kind, day, true);
+    });
+  }
 
   if (failed) process.exit(1);
 }
 
-async function shooters(day: string, record: boolean) {
-  const post = await shootersPost(db, SEASON, day);
+async function daily(kind: "shooters" | "teams", day: string, record: boolean) {
+  const post = await (kind === "shooters" ? shootersPost : teamsPost)(db, SEASON, day);
   if ("skip" in post) {
-    console.log(`shooters: nothing to post, ${post.skip}.`);
+    console.log(`${kind}: nothing to post, ${post.skip}.`);
     // A day off is settled, not retried every hour.
-    if (record && POST) await setCheckpoint("tweet:shooters", day);
+    if (record && POST) await setCheckpoint(`tweet:${kind}`, day);
     return;
   }
   console.log(post.summary);
-  const sent = await send(`shooters-${day}`, post.text, post.svg);
-  if (sent && record) await setCheckpoint("tweet:shooters", day);
+  const sent = await send(`${kind}-${day}`, post.text, post.svgs);
+  if (sent && record) await setCheckpoint(`tweet:${kind}`, day);
 }
 
-async function chart(record: boolean, day: string) {
-  const log = await chartLog();
-  const post = await teamChartPost(db, SEASON, { skipTeams: log.teams, team: option("--team"), day });
-  if ("skip" in post) {
-    console.log(`chart: nothing to post, ${post.skip}.`);
-    // A day with no games is settled, not retried every hour.
-    if (record && POST) {
-      await setCheckpoint("tweet:chart", JSON.stringify({ day: easternDay(new Date()), teams: log.teams } satisfies ChartLog));
-    }
-    return;
-  }
+/** A team's season shot chart. By hand only; the scheduled job doesn't post it. */
+async function chart(day: string) {
+  const post = await teamChartPost(db, SEASON, { skipTeams: [], team: option("--team"), day });
+  if ("skip" in post) return console.log(`chart: nothing to post, ${post.skip}.`);
   console.log(post.summary);
-  const sent = await send(`chart-${post.slug}`, post.text, post.svg);
-  if (sent && record) {
-    const teams = [post.teamId, ...log.teams.filter((id) => id !== post.teamId)].slice(0, CHART_NO_REPEAT);
-    await setCheckpoint("tweet:chart", JSON.stringify({ day: easternDay(new Date()), teams } satisfies ChartLog));
-  }
+  await send(`chart-${post.slug}`, post.text, [post.svg]);
 }
 
 /**
  * Post it, or with no --post write it to tweet-previews/. True only when it
  * actually went out.
  */
-async function send(name: string, text: string, svg: string) {
+async function send(name: string, text: string, svgs: string[]) {
   const length = xLength(text);
   if (length > 280) throw new Error(`Post is ${length} characters; X allows 280:\n${text}`);
-  const png = toPng(svg);
+  const pngs = svgs.map(toPng);
 
   if (!POST) {
     const dir = join(process.cwd(), "tweet-previews");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${name}.png`), png);
+    const files = pngs.map((png, i) => {
+      const file = `${name}${i ? `-${i + 1}` : ""}.png`;
+      writeFileSync(join(dir, file), png);
+      return `tweet-previews/${file}`;
+    });
     writeFileSync(join(dir, `${name}.txt`), text + "\n");
-    console.log(`\n${text}\n\n(${length}/280) Preview only, nothing posted. Image: tweet-previews/${name}.png`);
+    console.log(`\n${text}\n\n(${length}/280) Preview only, nothing posted. Images: ${files.join(", ")}`);
     return false;
   }
 
@@ -164,7 +142,7 @@ async function send(name: string, text: string, svg: string) {
   if ("missing" in creds) {
     throw new Error(`Can't post: ${creds.missing.join(", ")} not set. See scripts/tweet/x.ts.`);
   }
-  const id = await postWithImage(creds, text, png);
+  const id = await postWithImages(creds, text, pngs);
   console.log(`\n${text}\n\nPosted: https://x.com/i/status/${id}`);
   return true;
 }
@@ -193,25 +171,10 @@ async function setCheckpoint(job: string, cursor: string) {
   if (error) throw new Error(`Posted, but couldn't record it (${error.message}). The next run may post it again.`);
 }
 
-async function chartLog(): Promise<ChartLog> {
-  const raw = await checkpoint("tweet:chart");
-  if (!raw) return { day: "", teams: [] };
-  try {
-    const log = JSON.parse(raw) as Partial<ChartLog>;
-    return { day: log.day ?? "", teams: log.teams ?? [] };
-  } catch {
-    return { day: "", teams: [] };
-  }
-}
-
 // ── Dates ──────────────────────────────────────────────────────────────
 
 function daysAgo(n: number) {
   return new Date(Date.now() - n * 86_400_000);
-}
-
-function addDays(day: string, n: number) {
-  return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
 function env(name: string) {

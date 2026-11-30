@@ -44,7 +44,7 @@ import {
   type Zone,
 } from "../../lib/court";
 import { FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark, pct } from "./render";
-import { teamsPlayingOn } from "./shooters";
+import { teamsPlayingOn } from "./day";
 import { SITE_URL } from "./x";
 
 /** Fewest shots for a team to be charted: about three games. */
@@ -378,7 +378,7 @@ function card(team: { school: string; color: string | null }, p: Profile, d1: D1
       <g clip-path="url(#court)">
         ${zoneShapes(fill)}
         <rect width="${VIEW_W}" height="${VIEW_H}" fill="url(#low)" mask="url(#low-zones)"/>
-        ${COURT_LINES}
+        ${courtLines(LINE)}
       </g>
       ${label("above_break_3", 250, 24, 16)}
       ${label("mid_range", 112, 196)}
@@ -467,8 +467,8 @@ function zoneShapes(fill: (zone: Zone) => string) {
 }
 
 /** CourtLines in ShotChart.tsx, as a string. */
-const COURT_LINES = `
-  <g fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="square">
+export const courtLines = (stroke: string) => `
+  <g fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="square">
     <rect x="1" y="1" width="${VIEW_W - 2}" height="${VIEW_H - 2}"/>
     <rect x="190" y="130" width="120" height="190"/>
     <circle cx="250" cy="130" r="60"/>

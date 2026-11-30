@@ -85,15 +85,16 @@ See a post before it goes out; this sends nothing and saves the image
 to `tweet-previews/`:
 
 ```
-npm run tweet -- shooters                    # yesterday
+npm run tweet -- shooters                    # yesterday's hot and cold players
+npm run tweet -- teams                       # yesterday's hot and cold teams
 npm run tweet -- shooters --date 2026-11-14
-npm run tweet -- chart                       # the next team it would pick
-npm run tweet -- chart --team "Alabama"
+npm run tweet -- chart --team "Alabama"      # a team's season chart, by hand only
 ```
 
-Add `--post` to send that one by hand. To change the rules: the shot
-minimum is `MIN_SHOTS` in `scripts/tweet/shooters.ts`; how often a chart
-goes out is `CHART_EVERY_DAYS` in `scripts/tweet.ts`. Each post ends
+Each daily post is three images: the list, then the game shot chart of
+the hottest and of the coldest. Add `--post` to send one by hand. To
+change the rules: the shot minimums are `MIN_SHOTS` and `MIN_TEAM_SHOTS`
+in `scripts/tweet/shooters.ts`. Each post ends
 with a link to the site; X charged 20 cents for a post with a link when
 this was written.
 

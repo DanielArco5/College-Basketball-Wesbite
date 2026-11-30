@@ -1,5 +1,5 @@
 /**
- * Posting to X (Twitter): one image, one post.
+ * Posting to X (Twitter): one post, up to four images.
  *
  * Signs requests with OAuth 1.0a, the scheme for a bot that posts as its
  * own account. Needs four values from the X developer portal, in
@@ -42,18 +42,22 @@ export function xCredentials(): XCredentials | { missing: string[] } {
   };
 }
 
-/** Upload a PNG and post it with `text`. Returns the new post's id. */
-export async function postWithImage(creds: XCredentials, text: string, png: Buffer) {
-  const upload = await call<{ data?: { id?: string } }>(creds, `${API}/media/upload`, {
-    media: png.toString("base64"),
-    media_category: "tweet_image",
-  });
-  const mediaId = upload.data?.id;
-  if (!mediaId) throw new Error(`X accepted the image but returned no media id: ${JSON.stringify(upload)}`);
+/** Upload the PNGs (up to four) and post them with `text`. Returns the new post's id. */
+export async function postWithImages(creds: XCredentials, text: string, pngs: Buffer[]) {
+  const mediaIds: string[] = [];
+  for (const png of pngs) {
+    const upload = await call<{ data?: { id?: string } }>(creds, `${API}/media/upload`, {
+      media: png.toString("base64"),
+      media_category: "tweet_image",
+    });
+    const mediaId = upload.data?.id;
+    if (!mediaId) throw new Error(`X accepted the image but returned no media id: ${JSON.stringify(upload)}`);
+    mediaIds.push(mediaId);
+  }
 
   const post = await call<{ data?: { id?: string } }>(creds, `${API}/tweets`, {
     text,
-    media: { media_ids: [mediaId] },
+    media: { media_ids: mediaIds },
   });
   if (!post.data?.id) throw new Error(`X returned no post id: ${JSON.stringify(post)}`);
   return post.data.id;
@@ -63,7 +67,7 @@ async function call<T>(creds: XCredentials, url: string, body: unknown): Promise
   const res = await fetch(url, {
     method: "POST",
     headers: {
-      Authorization: authHeader(creds, "POST", url),
+      Authorization: isOAuth2(creds.accessToken) ? `Bearer ${creds.accessToken}` : authHeader(creds, "POST", url),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
@@ -81,6 +85,16 @@ async function call<T>(creds: XCredentials, url: string, body: unknown): Promise
     throw new Error(`X ${new URL(url).pathname} ${res.status}: ${text.slice(0, 400)}${hint}`);
   }
   return JSON.parse(text) as T;
+}
+
+/**
+ * An OAuth 2.0 user token (it decodes to "...:at:1") is sent as a bearer
+ * token instead of signing. It works for a post by hand but expires two
+ * hours after X issues it, so the scheduled job needs the OAuth 1.0a
+ * pair, which doesn't expire.
+ */
+function isOAuth2(token: string) {
+  return /:at:\d+$/.test(Buffer.from(token, "base64").toString("utf8"));
 }
 
 /**
