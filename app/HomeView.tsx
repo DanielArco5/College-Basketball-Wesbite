@@ -295,7 +295,11 @@ const KIND_LABEL: Record<WireEntry["kind"], string> = {
 };
 
 function Wire() {
-  const entries = getWire();
+  // Score headlines arrive with ESPN's poll ranks ("No. 3 Florida 84, ...").
+  // Those stay in the ticker; on this page the only ranking is ours.
+  const entries = getWire().map((e) =>
+    e.kind === "score" ? { ...e, headline: e.headline.replace(/\bNo\. \d+ /g, "") } : e,
+  );
 
   return (
     <section>
