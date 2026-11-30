@@ -10,12 +10,16 @@
  *                                          Write permission
  *
  * X bills per post (about 1.5 cents) and charges far more for a post
- * with a link in it (20 cents as of 2026), so the posts carry no URLs.
+ * with a link in it (20 cents as of 2026). The posts carry one link, to
+ * the site, on their last line.
  */
 
 import { createHmac, randomBytes } from "node:crypto";
 
 const API = "https://api.x.com/2";
+
+/** The last line of every post. */
+export const SITE_URL = "https://collegebasketballtalk.com";
 
 export const X_KEYS = ["X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET"] as const;
 
@@ -123,13 +127,17 @@ function enc(s: string) {
   return encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
+const LINK = /https?:\/\/[^\s]+/g;
+
 /**
  * How long X will count `text` as: most characters are 1, but emoji and
- * CJK count 2. The limit is 280.
+ * CJK count 2, and a link is 23 whatever its length. The limit is 280.
  */
 export function xLength(text: string) {
   let n = 0;
-  for (const ch of text.normalize("NFC")) {
+  const links = text.match(LINK) ?? [];
+  n += links.length * 23;
+  for (const ch of text.replace(LINK, "").normalize("NFC")) {
     const c = ch.codePointAt(0)!;
     const single =
       c <= 0x10ff || (c >= 0x2000 && c <= 0x200d) || (c >= 0x2010 && c <= 0x201f) || (c >= 0x2032 && c <= 0x2037);

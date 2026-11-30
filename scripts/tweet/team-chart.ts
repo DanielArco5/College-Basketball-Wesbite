@@ -41,6 +41,7 @@ import {
   type Zone,
 } from "../../lib/court";
 import { FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark, pct } from "./render";
+import { SITE_URL } from "./x";
 
 /** Fewest shots for a team to be charted: about three games. */
 const MIN_SHOTS = 150;
@@ -117,9 +118,15 @@ export async function teamChartPost(
 
   const team = teams.get(pick.teamId)!;
   const lines = headline(team.school, pick.mix, d1.mix);
-  const text = [`Shot chart: ${team.school}`, "", ...lines, "", "Zones are colored by FG% against the D1 average."].join(
-    "\n",
-  );
+  const text = [
+    `Shot chart: ${team.school}`,
+    "",
+    ...lines,
+    "",
+    "Zones are colored by FG% against the D1 average.",
+    "",
+    SITE_URL,
+  ].join("\n");
 
   return {
     text,

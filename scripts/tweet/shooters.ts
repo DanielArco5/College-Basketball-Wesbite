@@ -12,6 +12,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BG, FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark, pct } from "./render";
+import { SITE_URL } from "./x";
 
 /** Fewest field goal attempts to make either list. */
 export const MIN_SHOTS = 10;
@@ -69,6 +70,8 @@ export async function shootersPost(
     "",
     `🔥 ${line(hot[0])}`,
     `🧊 ${line(cold[0])}`,
+    "",
+    SITE_URL,
   ].join("\n");
 
   return {
