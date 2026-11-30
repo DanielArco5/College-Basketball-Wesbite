@@ -120,3 +120,36 @@
   border-bottom: 1px solid var(--rule);
 }
 .sq-method a:hover { border-bottom-color: var(--accent-warm); }
+
+/* What each symbol means, tucked under its equation. */
+.sq-vars {
+  margin: -0.5rem 0 1.25rem;
+  padding: 0.25rem 1rem 0.5rem;
+  border-left: 3px solid #3A3028;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.sq-vars div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+.sq-vars dt {
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+}
+.sq-vars dd { margin: 0; }
+@media (max-width: 30rem) {
+  .sq-vars div { grid-template-columns: 1fr; gap: 0.1rem; }
+}
+
+/* The same step for a reader who skipped the equation. */
+.sq-plain {
+  padding: 0.7rem 1rem;
+  background: var(--panel);
+  border-radius: 4px;
+}
+.sq-method ol { padding-left: 1.25rem; margin: 0 0 1rem; }
+.sq-method ol li { margin-bottom: 0.6rem; }
