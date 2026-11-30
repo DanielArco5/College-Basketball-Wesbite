@@ -211,6 +211,13 @@ export type TeamGame = {
 export const getTeamGames = (s: Season, id: number) =>
   read<Record<number, TeamGame[]>>(s, "games.json", {})[id] ?? [];
 
+/**
+ * A player's games: game id, the team he played it for, field goals
+ * made, attempted, threes made, attempted, expected points.
+ */
+export const getPlayerGames = (s: Season, id: number) =>
+  read<Record<number, number[][]>>(s, "player-games.json", {})[id] ?? [];
+
 /** Shot-quality ratings; null for a season exported before they existed. */
 export const getQuality = (s: Season) => read<QualityFile | null>(s, "quality.json", null);
 

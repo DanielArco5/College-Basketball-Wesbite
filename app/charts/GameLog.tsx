@@ -26,16 +26,19 @@ export const versus = (g: Pick<GameRow, "home" | "opponent">) => `${g.home === f
 
 /**
  * The season game by game, newest first: the field goals this team took
- * (or allowed, on the defense tab), and what those shots were worth.
+ * (or allowed, on the defense tab), or this player's own, and what those
+ * shots were worth.
  * Picking a date opens that game's shot chart above.
  */
 export default function GameLog({
   games,
+  mode,
   side,
   selected,
   onPick,
 }: {
   games: GameRow[];
+  mode: "player" | "team";
   side: "offense" | "defense";
   selected: number | null;
   onPick: (id: number) => void;
@@ -97,9 +100,11 @@ export default function GameLog({
         </table>
       </div>
       <p className="accuracy-note">
-        {side === "defense"
-          ? "Shots this team allowed in each game. "
-          : "Shots this team took in each game. "}
+        {mode === "player"
+          ? "This player's shots in each game he took one. "
+          : side === "defense"
+            ? "Shots this team allowed in each game. "
+            : "Shots this team took in each game. "}
         FG pts is the points from field goals alone; Expected is what those same shots are worth on
         average, so a gap between the two is shot making, hot or cold. Pick a date to open that
         game&rsquo;s shot chart.

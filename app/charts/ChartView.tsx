@@ -44,9 +44,13 @@ export type SeasonData = {
   shotsUrl: string;
   /** Set when that file holds several players' shots: this one's key in it. */
   shotsKey?: string;
-  /** Teams only: the season's games, newest first, for the side shown. */
+  /** The season's games, newest first: a team's for the side shown, or a player's own. */
   games: GameRow[];
-  /** The static file of every game's shots, keyed by game id; null for players. */
+  /**
+   * Teams: the static file of every game's shots, keyed by game id.
+   * Null for a player, whose shots file already says which game each
+   * shot came from (a fifth value on every row).
+   */
   gamesUrl: string | null;
 };
 
@@ -138,11 +142,6 @@ export default function ChartView({
     };
   }, [game, gamesUrl, gameData]);
 
-  const gameDots: Dot[] | null = useMemo(() => {
-    if (!game || !gameData) return null;
-    const both = gameData[String(game.id)];
-    return toDots((side === "defense" ? both?.allowed : both?.taken) ?? []);
-  }, [game, gameData, side]);
   const pickGame = (id: number | null) => {
     setGame(id === null ? null : { season: cur.season, id });
     if (id !== null) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -154,7 +153,8 @@ export default function ChartView({
   // Shot locations are a separate static file, fetched the first time
   // "Every shot" is opened for a season and kept after that.
   useEffect(() => {
-    if (view !== "shots" || shots) return;
+    // Needed for "Every shot", and for a player's single game.
+    if (shots || !(view === "shots" || (game && !gamesUrl))) return;
     let cancelled = false;
     fetch(shotsUrl)
       .then((r) => (r.ok ? r.json() : []))
@@ -168,9 +168,16 @@ export default function ChartView({
     return () => {
       cancelled = true;
     };
-  }, [view, shots, shotsUrl, shotsKey, source]);
+  }, [view, shots, shotsUrl, shotsKey, source, game, gamesUrl]);
 
   const dots: Dot[] | null = useMemo(() => shots && toDots(shots), [shots]);
+  const gameDots: Dot[] | null = useMemo(() => {
+    if (!game) return null;
+    if (!gamesUrl) return shots && toDots(shots.filter((row) => row[4] === game.id));
+    if (!gameData) return null;
+    const both = gameData[String(game.id)];
+    return toDots((side === "defense" ? both?.allowed : both?.taken) ?? []);
+  }, [game, gamesUrl, gameData, side, shots]);
 
   const totals = cur.totals ?? EMPTY;
   const { attempts, makes } = totals;
@@ -228,7 +235,7 @@ export default function ChartView({
             </Link>
           </nav>
         )}
-        {mode === "team" && cur.games.length > 0 && (
+        {cur.games.length > 0 && (
           <label className="game-picker">
             <span>Game</span>
             <select value={game?.id ?? ""} onChange={(e) => pickGame(e.target.value ? Number(e.target.value) : null)}>
@@ -387,9 +394,7 @@ export default function ChartView({
         </div>
       )}
 
-      {mode === "team" && (
-        <GameLog games={cur.games} side={side} selected={game?.id ?? null} onPick={pickGame} />
-      )}
+      <GameLog games={cur.games} mode={mode} side={side} selected={game?.id ?? null} onPick={pickGame} />
 
       {mode === "team" && rosters && <Roster seasons={rosters} initial={cur.season} />}
     </main>

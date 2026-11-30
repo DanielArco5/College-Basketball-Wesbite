@@ -24,6 +24,7 @@
  *   data/<season>/zones/team-<id>.json   offensive + defensive zone stats
  *   data/<season>/games.json             each team's games: date, opponent, result,
  *                                        and both sides' shooting lines
+ *   data/<season>/player-games.json      each player's shooting line in each game
  *   data/<season>/quality.json           shot-quality ratings, teams and players,
  *                                        and the fitted model (lib/shot-quality.ts)
  *
@@ -37,7 +38,7 @@
  *   public/data/<season>/wire.json             the ticker (live season only)
  *   public/data/<season>/shots/players-<teamId>.json a team's players' shots,
  *                                                    keyed by player id; each is
- *                                                    [x, y, made, value x 100]
+ *                                                    [x, y, made, value x 100, game id]
  *   public/data/<season>/games/team-<id>.json        every game's shots, both sides,
  *                                                    keyed by game id
  *   public/data/<season>/shots/team-<id>.json        shots taken
@@ -332,6 +333,8 @@ async function main() {
   type GameSide = { fgm: number; fga: number; tm: number; ta: number; xp: number; shots: number[][] };
   const sides = new Map<string, GameSide>();
   const gamesOf = new Map<number, Map<number, number>>(); // team -> game -> opponent
+  // The same line for each player with a page, by game.
+  const playerLines = new Map<number, Map<number, { team: number; fgm: number; fga: number; tm: number; ta: number; xp: number }>>();
   const sideOf = (game: number, team: number) => {
     const key = `${game}|${team}`;
     let g = sides.get(key);
@@ -357,6 +360,19 @@ async function main() {
       side.ta++;
       if (s.made) side.tm++;
     }
+    if (s.player_id && wanted.has(s.player_id)) {
+      let mine = playerLines.get(s.player_id);
+      if (!mine) playerLines.set(s.player_id, (mine = new Map()));
+      let line = mine.get(s.game_id);
+      if (!line) mine.set(s.game_id, (line = { team: s.team_id, fgm: 0, fga: 0, tm: 0, ta: 0, xp: 0 }));
+      line.fga++;
+      line.xp += chance * value;
+      if (s.made) line.fgm++;
+      if (value === 3) {
+        line.ta++;
+        if (s.made) line.tm++;
+      }
+    }
     for (const [me, them] of [[s.team_id, s.opponent_id], [s.opponent_id, s.team_id]]) {
       if (!teamName.has(me)) continue;
       let mine = gamesOf.get(me);
@@ -370,7 +386,9 @@ async function main() {
       s.made ? 1 : 0,
       Math.round(100 * chance * value),
     ];
-    if (s.player_id && wanted.has(s.player_id)) add(shotsByPlayer, s.player_id, row);
+    // A player's rows carry the game too, so one file serves both his
+    // season chart and each game's.
+    if (s.player_id && wanted.has(s.player_id)) add(shotsByPlayer, s.player_id, [...row, s.game_id]);
     if (teamName.has(s.team_id)) add(shotsByTeam, s.team_id, row);
     if (teamName.has(s.opponent_id)) add(shotsAgainst, s.opponent_id, row);
     side.shots.push(row);
@@ -429,6 +447,14 @@ async function main() {
     gameCount += list.length;
   }
   write(`${OUT}/games.json`, gameLists);
+  // Each player's games: game, the team he played it for, then made,
+  // attempted, threes made, threes attempted, expected points. The date,
+  // opponent and result come from his team's list above.
+  const playerGames: Record<number, number[][]> = {};
+  for (const [player, mine] of playerLines) {
+    playerGames[player] = [...mine].map(([game, l]) => [game, l.team, l.fgm, l.fga, l.tm, l.ta, Math.round(l.xp * 10) / 10]);
+  }
+  write(`${OUT}/player-games.json`, playerGames);
   console.log(`games: ${gameCount} team-games for ${gamesOf.size} teams`);
 
   // Players' shots go in one file per team rather than one per player:

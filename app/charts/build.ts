@@ -7,6 +7,7 @@ import {
   getLeagueTotals,
   getPlayer,
   getPlayerBox,
+  getPlayerGames,
   getPlayerQuality,
   getQuality,
   getPlayerTotals,
@@ -115,15 +116,44 @@ function teamQuality(s: Season, id: number, side: "offense" | "defense"): Qualit
   };
 }
 
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }) : "";
+
+/** A player's games, newest first, with his own shooting line in each. */
+function gamesForPlayer(s: Season, id: number): GameRow[] {
+  const metaOf = new Map<number, Map<number, ReturnType<typeof getTeamGames>[number]>>();
+  const rows = getPlayerGames(s, id).flatMap(([game, teamId, fgm, fga, threeM, threeA, expected]) => {
+    let games = metaOf.get(teamId);
+    if (!games) metaOf.set(teamId, (games = new Map(getTeamGames(s, teamId).map((g) => [g.id, g]))));
+    const g = games.get(game);
+    if (!g) return [];
+    return [{
+      iso: g.date ?? "",
+      row: {
+        id: game,
+        date: shortDate(g.date),
+        opponent: g.opponent,
+        opponentHref: g.opponentId ? `/team/${g.opponentId}#${s}` : null,
+        home: g.home,
+        result: g.result,
+        fgm,
+        fga,
+        threeM,
+        threeA,
+        expected,
+      } satisfies GameRow,
+    }];
+  });
+  return rows.sort((a, b) => b.iso.localeCompare(a.iso) || b.row.id - a.row.id).map((r) => r.row);
+}
+
 /** A team's games for one side of the ball, as the game log shows them. */
 function gamesFor(s: Season, id: number, side: "offense" | "defense"): GameRow[] {
   return getTeamGames(s, id).map((g) => {
     const [fgm, fga, threeM, threeA, expected] = side === "defense" ? g.allowed : g.taken;
     return {
       id: g.id,
-      date: g.date
-        ? new Date(g.date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
-        : "",
+      date: shortDate(g.date),
       opponent: g.opponent,
       opponentHref: g.opponentId ? `/team/${g.opponentId}#${s}` : null,
       home: g.home,
@@ -172,7 +202,8 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       accent: accentFor(team),
       box: getPlayerBox(s, id).map((row) => without(row, "player_id", "team_id")),
       quality: playerQuality(s, id),
-      games: [],
+      games: gamesForPlayer(s, id),
+      // A player's shots already carry their game; no second file.
       gamesUrl: null,
       // One file per team holds all its players' shots, keyed by id.
       shotsUrl: `/data/${s}/shots/players-${teamId}.json`,
