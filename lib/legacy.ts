@@ -5,7 +5,7 @@
  * can't read a query string, so the browser does: see LegacyRedirect.
  */
 
-const HOME_TABS = new Set(["top25", "all", "conferences", "ap", "shots", "wire", "method"]);
+const HOME_TABS = new Set(["top25", "all", "conferences", "shots", "wire", "method"]);
 
 const slug = (conference: string) => conference.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 

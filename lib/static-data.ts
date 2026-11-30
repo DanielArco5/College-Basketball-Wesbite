@@ -159,8 +159,6 @@ export type WireEntry = {
   source?: string | null;
 };
 
-export type ApRow = { rank: number; school: string; team_id: number | null; record: string | null };
-export type ApPoll = { season: number; label: string; rows: ApRow[] };
 
 /** A hand pick from top25_overrides. */
 export type Override = { school: string; rank: number; note: string | null; created_at?: string };
@@ -192,7 +190,6 @@ export const getTeams = (s: Season) => read<Team[]>(s, "teams.json", []);
 export const getPlayers = (s: Season) => read<PickerPlayer[]>(s, "players.json", []);
 export const getRatings = (s: Season) => read<RatingsFile | null>(s, "ratings.json", null);
 export const getWire = (s: Season) => read<WireEntry[]>(s, "wire.json", []);
-export const getAp = (s: Season) => read<ApPoll | null>(s, "ap.json", null);
 export const getMeta = (s: Season) => read<Meta | null>(s, "meta.json", null);
 
 /** One game on a team's schedule, as the export wrote it. */

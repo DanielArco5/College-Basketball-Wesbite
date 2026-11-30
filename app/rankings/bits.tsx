@@ -115,33 +115,10 @@ export function record(wins: number | undefined, losses: number | undefined) {
   return wins || losses ? `${wins ?? 0}-${losses ?? 0}` : "";
 }
 
-/** A team's spot in the AP poll, as a small tag. */
-export function ApTag({ rank }: { rank: number | undefined }) {
-  if (!rank) return null;
-  return (
-    <span className="rank-ap-tag" title="Associated Press Top 25. Not part of our formula">
-      AP {rank}
-    </span>
-  );
-}
-
-/** Wherever the AP poll appears next to our numbers. */
-export function ApDisclaimer() {
-  return (
-    <p className="rank-disclaimer">
-      <strong>About the AP numbers:</strong> the AP Top 25 is the Associated
-      Press&rsquo;s weekly poll of sportswriters, shown here for comparison
-      only. It isn&rsquo;t ours, and it plays no part in our formula or our
-      rankings.
-    </p>
-  );
-}
-
 const TABS = [
   { key: "top25", href: "/rankings", label: "Top 25" },
   { key: "all", href: "/rankings/all", label: "All teams" },
   { key: "conferences", href: "/rankings/conferences", label: "Conferences" },
-  { key: "ap", href: "/rankings/ap", label: "AP Poll" },
 ] as const;
 
 export type RankTab = (typeof TABS)[number]["key"];

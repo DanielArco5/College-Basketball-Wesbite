@@ -2,7 +2,7 @@
 
 import Link from "@/app/Link";
 import { useState } from "react";
-import { ApTag, IdentityBadge, LastGame, Move, NextGame, record, signed, Stat, teamColor, Trend } from "../bits";
+import { IdentityBadge, LastGame, Move, NextGame, record, signed, Stat, teamColor, Trend } from "../bits";
 import type { GameRef } from "@/lib/rankings";
 
 export type TeamRow = {
@@ -21,7 +21,6 @@ export type TeamRow = {
   def_eff: number;
   ranks: { offense: number; oreb: number; turnovers: number; three: number; defense: number };
   identity: string | null;
-  ap?: number;
   prev_rk: number | null;
   trend: number[];
   last_game: GameRef | null;
@@ -114,7 +113,6 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
                   </td>
                   <td className="rank-team">
                     <Link href={`/team/${r.team_id}`}>{r.school}</Link>
-                    <ApTag rank={r.ap} />
                     <span className="ratings-team-conf">
                       {rec && `${rec} · `}
                       {r.conference ?? "Independent"}

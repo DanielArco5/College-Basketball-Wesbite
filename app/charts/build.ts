@@ -1,4 +1,3 @@
-import { apRankOf } from "@/lib/ap";
 import { conferenceOf } from "@/lib/conferences";
 import { withAboveBreak } from "@/lib/court";
 import {
@@ -171,7 +170,6 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       league: getLeagueTotals(s),
       sub: team ? { label: team.school, href: `/team/${team.id}#${s}` } : null,
       accent: accentFor(team),
-      ap: null,
       box: getPlayerBox(s, id).map((row) => without(row, "player_id", "team_id")),
       quality: playerQuality(s, id),
       games: [],
@@ -213,7 +211,6 @@ export function teamPage(
       league: getLeagueTotals(s),
       sub: conference ? { label: conference, href: `/rankings/conferences#${slug(conference)}` } : null,
       accent: accentFor(team),
-      ap: apRankOf(id, s),
       box: [],
       quality: teamQuality(s, id, side),
       games: gamesFor(s, id, side),

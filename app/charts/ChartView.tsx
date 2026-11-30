@@ -36,7 +36,6 @@ export type SeasonData = {
   /** Under the name: the team on a player's page, the conference on a team's. */
   sub: { label: string; href: string } | null;
   accent: string;
-  ap: { rank: number; label: string } | null;
   /** Box-score rows; players only. */
   box: BoxRow[];
   /** Shot-quality rating for this season; null without enough shots. */
@@ -195,15 +194,6 @@ export default function ChartView({
               <Link href={cur.sub.href} className="sub-link">
                 {cur.sub.label}
               </Link>
-              {" · "}
-            </>
-          )}
-          {cur.ap && (
-            <>
-              <span className="ap-badge">
-                AP No. {cur.ap.rank}
-                {cur.ap.label === "Final" ? " final" : ""}
-              </span>
               {" · "}
             </>
           )}

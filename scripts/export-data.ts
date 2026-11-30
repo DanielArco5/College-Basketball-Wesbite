@@ -31,7 +31,6 @@
  *   data/<season>/ratings.json           the blended Top 25: newest row of
  *                                        formula_snapshots, plus hand picks
  *   data/<season>/wire.json              Live Wire, in display order
- *   data/<season>/ap.json                this week's AP poll, from ESPN
  *
  * Served to the browser as-is, fetched on demand:
  *   public/data/<season>/picker.json           names for the search box
@@ -54,7 +53,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getScoreboardWire } from "../lib/scoreboard";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
-import { LIVE_SEASON, type ApPoll, type WireEntry } from "../lib/static-data";
+import { LIVE_SEASON, type WireEntry } from "../lib/static-data";
 import { INJURY_DAYS, MAX_INJURIES, MAX_OTHER, orderWire } from "../lib/wire";
 import { fetchSeasonShots } from "./shots";
 
@@ -144,17 +143,11 @@ async function main() {
   mkdirSync(`${PUB}/shots`, { recursive: true });
 
   // ── Teams ────────────────────────────────────────────────────────
-  const teamRows = await fetchAll<any>(
+  const teams = await fetchAll<any>(
     "teams",
-    "id, source_id, school, mascot, conference, primary_color, alt_color, color_override, logo_url",
+    "id, school, mascot, conference, primary_color, alt_color, color_override, logo_url",
     (q) => q.eq("is_d1", true).order("school").order("id")
   );
-  // source_id (ESPN's id) is only needed below, to match the AP poll.
-  const teams = teamRows.map((row) => {
-    const t = { ...row };
-    delete t.source_id;
-    return t;
-  });
   write(`${OUT}/teams.json`, teams);
   const teamName = new Map<number, string>(teams.map((t) => [t.id, t.school]));
   console.log(`teams: ${teams.length}`);
@@ -235,11 +228,10 @@ async function main() {
   );
   console.log(`box seasons: ${box.length}, roster rows: ${listed.length}`);
 
-  // ── Live season only: rankings, wire, AP poll ────────────────────
+  // ── Live season only: rankings, wire ─────────────────────────────
   if (SEASON === LIVE_SEASON) {
     await exportRanking();
     await exportWire();
-    await exportAp(teamRows);
   }
 
   // ── Zone stats, bulk then grouped ────────────────────────────────
@@ -550,47 +542,6 @@ async function exportWire() {
   // for the home page's Live Wire tab.
   write(`${PUB}/wire.json`, wire);
   console.log(`wire: ${wire.length} items, ${games.length} from the scoreboard`);
-}
-
-/**
- * This week's AP poll from ESPN's public rankings feed (no key). ESPN's
- * team ids are our teams.source_id. If ESPN can't be reached nothing is
- * written, and the site shows no live poll rather than a broken one.
- */
-async function exportAp(teamRows: { id: number; school: string; source_id: string | number | null }[]) {
-  const FEED = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/rankings";
-  type Feed = {
-    rankings?: {
-      type: string;
-      occurrence?: { displayValue?: string };
-      ranks: { current: number; recordSummary?: string; team: { id: string; location: string } }[];
-    }[];
-  };
-  try {
-    const res = await fetch(FEED, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`ESPN answered ${res.status}`);
-    const ap = ((await res.json()) as Feed).rankings?.find((r) => r.type === "ap");
-    if (!ap) throw new Error("no AP poll in the feed");
-
-    const byEspn = new Map(teamRows.map((t) => [String(t.source_id), t]));
-    const poll: ApPoll = {
-      season: SEASON,
-      label: ap.occurrence?.displayValue ?? "Latest",
-      rows: ap.ranks.map((r) => {
-        const t = byEspn.get(r.team.id);
-        return {
-          rank: r.current,
-          school: t?.school ?? r.team.location,
-          team_id: t?.id ?? null,
-          record: r.recordSummary ?? null,
-        };
-      }),
-    };
-    write(`${OUT}/ap.json`, poll);
-    console.log(`ap: ${poll.label}, ${poll.rows.length} teams`);
-  } catch (e) {
-    console.log(`ap: skipped (${e instanceof Error ? e.message : e})`);
-  }
 }
 
 main().catch((e) => {

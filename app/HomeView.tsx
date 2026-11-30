@@ -5,7 +5,7 @@ import { getWire } from "@/lib/wire";
 import LegacyRedirect from "./LegacyRedirect";
 import type { WireEntry } from "./LiveWire";
 import { FormulaMethod, FormulaRanking } from "./rankings/Formula";
-import { AllTeamsSection, ApSection, ConferencesSection } from "./rankings/sections";
+import { AllTeamsSection, ConferencesSection } from "./rankings/sections";
 import { LogoMark } from "./Logo";
 import "./home.css";
 import "./rankings/rankings.css";
@@ -21,7 +21,6 @@ export const TABS = [
   { key: "top25", label: "Top 25" },
   { key: "all", label: "All teams" },
   { key: "conferences", label: "Conferences" },
-  { key: "ap", label: "AP Poll" },
   { key: "shots", label: "Shot charts" },
   { key: "wire", label: "Live Wire" },
   { key: "method", label: "How it works" },
@@ -141,12 +140,6 @@ export default async function HomeView({ tab }: { tab: TabKey }) {
               rating until then. Strongest leagues first.
             </p>
             <ConferencesSection formula={formula} />
-          </section>
-        )}
-        {tab === "ap" && (
-          <section className="rank-ap-page">
-            <h2 className="home-h2">AP Top 25</h2>
-            <ApSection />
           </section>
         )}
         {tab === "shots" && <ShotCharts />}
