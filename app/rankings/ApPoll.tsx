@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/Link";
 import { useState } from "react";
 import type { ApPoll } from "@/lib/ap";
 
@@ -41,7 +41,7 @@ export default function ApPolls({ polls }: { polls: ApPoll[] }) {
           <li key={r.rank + r.school}>
             <span className="ap-rk">{r.rank}</span>
             {r.team_id ? (
-              <Link href={`/shot-chart?team=${r.team_id}&season=${poll.season}`}>{r.school}</Link>
+              <Link href={`/team/${r.team_id}#${poll.season}`}>{r.school}</Link>
             ) : (
               <span>{r.school}</span>
             )}

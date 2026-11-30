@@ -1,0 +1,19 @@
+# Old query-string URLs -> the static paths that replaced them.
+#
+# These rules match on query parameters, which Netlify supports and
+# Cloudflare Pages does not (it skips them). Either way nothing is lost:
+# / and /shot-chart both carry a small script (app/LegacyRedirect.tsx)
+# that reads the parameters in the browser and goes to the same place.
+# These rules just get there one step sooner, and with a proper 301.
+#
+# The "!" forces the rule even though /shot-chart/ and / exist as pages.
+# First match wins, so the narrower rules come first.
+
+/shot-chart   conference=:name            /rankings/conferences/   301!
+/shot-chart   team=all                    /shots/                  301!
+/shot-chart   team=:id side=defense       /team/:id/defense/       301!
+/shot-chart   team=:id                    /team/:id/               301!
+/shot-chart   player=:id                  /player/:id/             301!
+
+# Home page tabs: /?tab=top25 -> /top25/
+/             tab=:tab                    /:tab/                   301!

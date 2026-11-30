@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/Link";
 import { apRanks, getApPolls } from "@/lib/ap";
 import type { Formula } from "@/lib/rankings";
 import ApPolls from "./ApPoll";
@@ -13,8 +13,8 @@ import { ApDisclaimer, ApTag, record, signed } from "./bits";
 type Row = Formula["rows"][number];
 
 /** Every rated team in formula order, filterable in the browser. */
-export async function AllTeamsSection({ formula }: { formula: Formula }) {
-  const ap = await apRanks();
+export function AllTeamsSection({ formula }: { formula: Formula }) {
+  const ap = apRanks();
   // Only what the table shows: the full rows carry transfers, weights and
   // more, which would bloat the page's data for nothing.
   const rows: TeamRow[] = formula.rows.map((r) => ({
@@ -33,6 +33,10 @@ export async function AllTeamsSection({ formula }: { formula: Formula }) {
     ranks: r.ranks,
     identity: r.identity,
     ap: ap.get(r.team_id),
+    exp_minutes: r.exp_minutes,
+    height_in: r.height_in,
+    sq_rating: r.sq_rating,
+    sq_rank: r.sq_rank,
     prev_rk: r.prev_rk,
     trend: r.trend ?? [],
     last_game: r.last_game,
@@ -81,8 +85,8 @@ export function conferenceTables(formula: Formula) {
   return { conferences, anyStarted: conferences.some((c) => c.started) };
 }
 
-export async function ConferencesSection({ formula }: { formula: Formula }) {
-  const ap = await apRanks();
+export function ConferencesSection({ formula }: { formula: Formula }) {
+  const ap = apRanks();
   const { conferences } = conferenceTables(formula);
 
   return (
@@ -133,7 +137,7 @@ export async function ConferencesSection({ formula }: { formula: Formula }) {
                   <tr key={t.team_id}>
                     <td className="num ratings-rk">{i + 1}</td>
                     <td>
-                      <Link href={`/shot-chart?team=${t.team_id}`}>{t.school}</Link>
+                      <Link href={`/team/${t.team_id}`}>{t.school}</Link>
                       <ApTag rank={ap.get(t.team_id)} />
                     </td>
                     <td className="num">{record(t.conf_wins, t.conf_losses) || "0-0"}</td>
@@ -151,8 +155,8 @@ export async function ConferencesSection({ formula }: { formula: Formula }) {
   );
 }
 
-export async function ApSection() {
-  const polls = await getApPolls([2027, 2026]);
+export function ApSection() {
+  const polls = getApPolls([2027, 2026]);
   return (
     <>
       <ApDisclaimer />

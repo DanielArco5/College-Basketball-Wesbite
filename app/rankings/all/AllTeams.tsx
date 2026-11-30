@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/Link";
 import { useState } from "react";
 import { ApTag, IdentityBadge, LastGame, Move, NextGame, record, signed, Stat, teamColor, Trend } from "../bits";
 import type { GameRef } from "@/lib/rankings";
@@ -28,11 +28,17 @@ export type TeamRow = {
   next_game: GameRef | null;
   color: string | null;
   sos: number | null;
+  /** Division I minutes the rotation had played before this season. */
+  exp_minutes?: number;
+  /** Minutes-weighted height, inches. */
+  height_in?: number;
+  /** Our shot-quality rating, 0-100, and its national rank. */
+  sq_rating?: number | null;
+  sq_rank?: number | null;
 };
 
 /**
- * Every rated team in formula order, filterable by conference and name,
- * re-ranked with the Top 25 every hour on game days.
+ * Every rated team in formula order, filterable by conference and name.
  * The national rank stays put when filtered, so "#47 in the country"
  * still reads as 47.
  */
@@ -92,6 +98,9 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
               <th scope="col" className="num" title="Strength of schedule: average opponent rating so far">SOS</th>
               <th scope="col" className="num" title="Points per 100 possessions">Off</th>
               <th scope="col" className="num" title="Points allowed per 100 possessions">Def</th>
+              <th scope="col" className="num" title="Our shot quality rating: 50 is average, with the national rank underneath">SQ</th>
+              <th scope="col" className="num" title="Experience: Division I minutes the current rotation had played before this season">Exp</th>
+              <th scope="col" className="num" title="Size: average height on the floor in inches, weighted by minutes">Ht</th>
             </tr>
           </thead>
           <tbody>
@@ -104,7 +113,7 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
                     <Move now={r.rk} before={r.prev_rk} />
                   </td>
                   <td className="rank-team">
-                    <Link href={`/shot-chart?team=${r.team_id}`}>{r.school}</Link>
+                    <Link href={`/team/${r.team_id}`}>{r.school}</Link>
                     <ApTag rank={r.ap} />
                     <span className="ratings-team-conf">
                       {rec && `${rec} · `}
@@ -125,6 +134,11 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
                   <td className="num">{r.sos == null ? "–" : signed(r.sos, 1)}</td>
                   <td className="num"><Stat value={r.off_eff.toFixed(1)} rank={r.ranks.offense} /></td>
                   <td className="num"><Stat value={r.def_eff.toFixed(1)} rank={r.ranks.defense} /></td>
+                  <td className="num">
+                    {r.sq_rating == null ? "–" : r.sq_rank ? <Stat value={String(Math.round(r.sq_rating))} rank={r.sq_rank} /> : Math.round(r.sq_rating)}
+                  </td>
+                  <td className="num">{r.exp_minutes ? r.exp_minutes.toLocaleString("en-US") : "–"}</td>
+                  <td className="num">{r.height_in ? r.height_in.toFixed(1) : "–"}</td>
                 </tr>
               );
             })}

@@ -2,7 +2,7 @@
  * Final scores of every 2026-27 Division I game, from ESPN's public
  * scoreboard (the JSON the ticker reads). No API calls against CBBD.
  *
- *   npx tsx --env-file=.env.local scripts/game-results.ts
+ *   npx tsx --env-file=.env.local scripts/game-results.ts [--no-save]
  *
  * Writes scripts/.cache/results-2027.json: one row per finished game,
  * teams keyed by our teams.id (null for a school we don't carry, such as
@@ -140,7 +140,9 @@ async function main() {
       `(${pending} games in progress or not started, left out of the scores).`,
   );
 
-  await saveScores(db, unique);
+  // --no-save: write the results file only, for a local try that leaves
+  // the database alone.
+  if (!process.argv.includes("--no-save")) await saveScores(db, unique);
 }
 
 function connect() {

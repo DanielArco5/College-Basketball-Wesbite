@@ -1,0 +1,122 @@
+/* Shot-quality pages. The table itself is the rankings table
+   (app/rankings/rankings.css); this adds only what's new. */
+
+/* Column headers sort the table. */
+.sq-table th button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  border-bottom: 1px dotted var(--rule);
+}
+.sq-table th button:hover { color: var(--ink); }
+.sq-table th.is-sorted button { border-bottom: 2px solid var(--accent-warm); }
+.sq-table th button:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 3px;
+}
+
+/* A hairline before each group: offense, defense, points per shot. */
+.sq-table .sq-group { border-left: 1px solid #3A3028; }
+
+.sq-more {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.25rem 0 0;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  color: var(--ink-faint);
+}
+.sq-more button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #3A3028;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.sq-more button:hover { border-color: var(--accent-warm); }
+.sq-more button:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
+/* ── How it works ────────────────────────────────────────────────── */
+
+.sq-method { border-top: 0; padding-top: 0; margin-top: 2.5rem; }
+.sq-method p { margin: 0 0 1rem; }
+.sq-method ul { padding-left: 1.25rem; margin: 0 0 1rem; }
+
+/* An equation, set apart and scrollable on a phone. */
+.sq-eq {
+  display: block;
+  margin: 1rem 0 1.25rem;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  border-left: 3px solid var(--accent-warm);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+.sq-terms {
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+}
+.sq-terms div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #3A3028;
+}
+.sq-terms dt { color: var(--ink); font-weight: 500; }
+.sq-terms dd { margin: 0; }
+@media (max-width: 30rem) {
+  .sq-terms div { grid-template-columns: 1fr; gap: 0.15rem; }
+}
+
+/* The test results: a number and what it means. */
+.sq-proof {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1px;
+  margin: 1.25rem 0;
+  border: 1px solid #3A3028;
+  background: #3A3028;
+}
+.sq-proof div {
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+}
+.sq-proof strong {
+  display: block;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+.sq-proof span {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.sq-method a,
+.rank > .rank-note a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+}
+.sq-method a:hover { border-bottom-color: var(--accent-warm); }

@@ -8,7 +8,7 @@
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
  * Without --post nothing is sent: the image and the text are written to
- * out/tweets/ to look at. With --post it goes out, and needs the four X_
+ * tweet-previews/ to look at. With --post it goes out, and needs the four X_
  * values described in scripts/tweet/x.ts.
  *
  * `auto` posts whatever is due and nothing twice:
@@ -130,7 +130,7 @@ async function chart(record: boolean) {
 }
 
 /**
- * Post it, or with no --post write it to out/tweets/. True only when it
+ * Post it, or with no --post write it to tweet-previews/. True only when it
  * actually went out.
  */
 async function send(name: string, text: string, svg: string) {
@@ -139,11 +139,11 @@ async function send(name: string, text: string, svg: string) {
   const png = toPng(svg);
 
   if (!POST) {
-    const dir = join(process.cwd(), "out", "tweets");
+    const dir = join(process.cwd(), "tweet-previews");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${name}.png`), png);
     writeFileSync(join(dir, `${name}.txt`), text + "\n");
-    console.log(`\n${text}\n\n(${length}/280) Preview only, nothing posted. Image: out/tweets/${name}.png`);
+    console.log(`\n${text}\n\n(${length}/280) Preview only, nothing posted. Image: tweet-previews/${name}.png`);
     return false;
   }
 

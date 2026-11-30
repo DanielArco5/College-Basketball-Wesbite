@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/Link";
 import type { Formula, RankedRow, Ranking } from "@/lib/rankings";
 import { IdentityBadge, LastGame, Move, NextGame, signed, Stat, teamColor, Trend, where } from "./bits";
 
@@ -10,10 +10,6 @@ import { IdentityBadge, LastGame, Move, NextGame, signed, Stat, teamColor, Trend
 
 // final_games is missing from snapshots made before results moved the score.
 type InSeason = { source: string; fetched: string; results_fetched?: string; final_games?: number; max_games: number };
-
-function pctOf(w: number) {
-  return `${Math.round(w * 100)}%`;
-}
 
 
 
@@ -31,8 +27,8 @@ export function FormulaRanking({ ranking, limit }: { ranking: Ranking; limit?: n
         {live && formula.stage === "in-season" ? (
           <>
             Live: {(live.final_games ?? 0).toLocaleString()} games played so far, up to{" "}
-            {live.max_games} per team. Only finished games count, and each one moves a team
-            about a tenth of the way toward how it played. Re-ranked every hour on game days.
+            {live.max_games} per team. Only finished games count, and the preseason picture
+            fades a little with each one. Updated whenever the site is rebuilt.
           </>
         ) : (
           <>
@@ -159,7 +155,7 @@ function Movers({ rows }: { rows: RankedRow[] }) {
   const down = [...moved].sort((a, b) => a.d - b.d).filter((m) => m.d < 0).slice(0, 3);
   const item = ({ r, d }: { r: RankedRow; d: number }) => (
     <li key={r.team_id} style={teamColor(r.color)}>
-      <Link href={`/shot-chart?team=${r.team_id}`}>{r.school}</Link>
+      <Link href={`/team/${r.team_id}`}>{r.school}</Link>
       <span className={`rank-move ${d > 0 ? "is-up" : "is-down"}`}>
         {d > 0 ? "▲" : "▼"}
         {Math.abs(d)}
@@ -209,7 +205,7 @@ function PickBadge({ row }: { row: RankedRow }) {
 function TeamLink({ row }: { row: RankedRow }) {
   return (
     <>
-      <Link href={`/shot-chart?team=${row.team_id}`}>{row.school}</Link>
+      <Link href={`/team/${row.team_id}`}>{row.school}</Link>
       {row.incomplete && (
         <span className="rank-flag" title="Roster may be missing newcomers">
           *
@@ -219,229 +215,296 @@ function TeamLink({ row }: { row: RankedRow }) {
   );
 }
 
+type ModelInfo = {
+  games: number;
+  home_edge: number;
+  prior_games: number;
+  /** The most the record can count, as a share of the rating. */
+  results_share?: number;
+  cv_error: number;
+  cv_previous: number;
+  cv_baseline: number;
+  factors: { key: string; label: string; group: string; weight: number }[];
+};
+
+/** What each factor is, in a line. Keys are the model's (scripts/project-2027.ts). */
+const FACTOR_NOTES: Record<string, string> = {
+  proj_net: "Every returning player and transfer, followed to this roster and measured by what he did last season",
+  last_net: "How the team itself played last season, per 100 possessions, adjusted for its schedule",
+  last_win: "Last season's win percentage",
+  conference: "How good the rest of its conference was",
+  recruits: "The incoming freshman class, by national recruiting rank",
+  consensus: "Where KenPom, Torvik and ESPN had the team before the season",
+  experience: "Division I minutes its rotation had played before this season, weighted by who is playing now",
+  height: "Average height on the floor, weighted by minutes",
+  continuity: "Share of this season's minutes going to players who were here last season",
+  margin: "Points per 100 possessions better than its opponents",
+  turnovers: "Turnovers forced minus turnovers committed, per 100 possessions",
+  rebounding: "Its offensive rebounding rate minus its opponents'",
+  free_throws: "How often it gets to the line compared with its opponents",
+  sq_off_looks: "The value of the shots it gets, before they go in or not",
+  sq_off_makes: "Points it scores beyond what those shots were worth",
+  sq_def_looks: "How poor the shots are that it allows",
+  sq_def_makes: "How far below expected its opponents shoot",
+};
+
+/** A factor's pull on the rating, drawn rather than quoted. */
+function Pull({ weight, max }: { weight: number; max: number }) {
+  const share = max > 0 ? Math.min(Math.abs(weight) / max, 1) : 0;
+  const size = share > 0.66 ? "Large" : share > 0.33 ? "Medium" : share > 0.08 ? "Small" : "Almost none";
+  return (
+    <span className="rank-pull" title={`${size}${weight < 0 && share > 0.08 ? ", and it counts against a team" : ""}`}>
+      <span className={weight < 0 ? "is-against" : ""} style={{ width: `${Math.max(3, Math.round(share * 100))}%` }} />
+    </span>
+  );
+}
+
+function FactorTable({ title, rows, max }: { title: string; rows: ModelInfo["factors"]; max: number }) {
+  return (
+    <table className="rank-weights">
+      <thead>
+        <tr>
+          <th scope="col">{title}</th>
+          <th scope="col">What it measures</th>
+          <th scope="col">Pull on the rating</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((f) => (
+          <tr key={f.key}>
+            <td>{f.label}</td>
+            <td>{FACTOR_NOTES[f.key] ?? ""}</td>
+            <td>
+              <Pull weight={f.weight} max={max} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function FormulaMethod({ formula }: { formula: Formula }) {
   const RANKED = formula.params.RANKED;
   const X = formula.external;
-  const W = formula.weights;
   const p = formula.params;
-  const id = formula.identity;
+  // null before enough games exist to fit the weights.
+  const m = formula.model as ModelInfo | null;
+  const known = m?.factors.filter((f) => f.group === "preseason" || f.group === "roster") ?? [];
+  const shown = m?.factors.filter((f) => f.group !== "preseason" && f.group !== "roster") ?? [];
+  const max = Math.max(0, ...(m?.factors ?? []).map((f) => Math.abs(f.weight)));
+  const better = m && m.cv_previous > 0 ? Math.round((100 * (m.cv_previous - m.cv_error)) / m.cv_previous) : 0;
   return (
     <section className="rank-method">
       <h2>How our formula works</h2>
       <p>
-        Two halves. {pctOf(1 - X.weight)} is <strong>our own formula</strong>,
-        described below. {pctOf(X.weight)} is the{" "}
-        <strong>consensus of the established preseason rankings</strong>:{" "}
-        {X.sources.map((s, i) => (
-          <span key={s.name}>
-            {i > 0 && (i === X.sources.length - 1 ? " and " : ", ")}
-            <a href={s.url} target="_blank" rel="noopener noreferrer">
-              {s.name}
-            </a>
-          </span>
-        ))}
-        . A team ranked k-th by the consensus gets the score our k-th best team
-        has, so both halves sit on one scale.
+        Two parts. The first is a model of how good each team is. Every team is described by{" "}
+        {m ? m.factors.length : "a set of"} factors: what was known about it before the season,
+        who is on the floor, and what its games have shown, including our own{" "}
+        <Link href="/shot-quality">shot quality</Link> ratings. How much each factor counts is not
+        set by hand; it is whatever best predicts real games, worked out again from scratch every
+        time the ranking is rebuilt. The second part is the record: who a team has actually
+        beaten and lost to. A ranking should reward winning, so the record moves the model&rsquo;s
+        rating up or down.
+      </p>
+
+      <h3>The rating</h3>
+      <p>A team&rsquo;s rating is a weighted sum of its factors:</p>
+      <code className="rank-eq">
+        {"rating = trust x (sum of  w_k x known_k)  +  (sum of  v_j x shown_j)\n\ntrust = c / (c + games played)"}
+      </code>
+      <p>
+        <strong>Known</strong> factors are fixed facts about a team: last season, the roster, its
+        experience and size. Each is a standard score, how many standard deviations above or below
+        the Division I average the team sits. <strong>Shown</strong> factors come from this
+        season&rsquo;s games. The rating is in points per 100 possessions against an average team
+        on a neutral floor, so the difference between two ratings is the expected margin between
+        them.
       </p>
       <p>
-        Our formula uses only box-score data, and it&rsquo;s built the same
-        way the major ones are.{" "}
-        {pctOf(W.net + W.competition + W.winning)} of the score is a{" "}
-        <strong>power rating</strong>: how many more points a team scores
-        than it allows per possession, the strength of the competition it
-        does it against, and whether it actually won. The other{" "}
-        {pctOf(1 - W.net - W.competition - W.winning)} are{" "}
-        <strong>style tilts</strong> toward defense, efficient offense
-        and offensive rebounding. They move teams within the power rating&rsquo;s frame rather
-        than overturn it. And there&rsquo;s room for outliers: a team truly
-        elite at one thing can crack the Top 25 on that alone.
+        <strong>Trust</strong> is how the preseason picture fades. It is the weight a prior worth c
+        games gets in a running average: all of it before a team has played, half once it has
+        played c games, less every game after.
+        {m && (
+          <>
+            {" "}
+            The data currently puts c at {m.prior_games} games.
+          </>
+        )}
       </p>
 
-      <table className="rank-weights">
-        <thead>
-          <tr>
-            <th scope="col">Component</th>
-            <th scope="col">What it measures</th>
-            <th scope="col" className="num">Weight</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Net efficiency</td>
-            <td>
-              Points scored minus allowed per 100 possessions:{" "}
-              {pctOf(1 - p.PRIOR_WEIGHT)} from the projected 2026-27 roster,{" "}
-              {pctOf(p.PRIOR_WEIGHT)} from how the team actually played last
-              season
-            </td>
-            <td className="num">{pctOf(W.net)}</td>
-          </tr>
-          <tr>
-            <td>Competition</td>
-            <td>Strength of the conference a team plays in</td>
-            <td className="num">{pctOf(W.competition)}</td>
-          </tr>
-          <tr>
-            <td>Winning</td>
-            <td>Last season&rsquo;s win percentage. Programs that win tend to keep winning</td>
-            <td className="num">{pctOf(W.winning)}</td>
-          </tr>
-          <tr>
-            <td>Defensive efficiency</td>
-            <td>Points allowed per 100 possessions</td>
-            <td className="num">{pctOf(W.defense)}</td>
-          </tr>
-          <tr>
-            <td>Offensive efficiency</td>
-            <td>Points scored per 100 possessions</td>
-            <td className="num">{pctOf(W.offense)}</td>
-          </tr>
-          <tr>
-            <td>Offensive rebounding</td>
-            <td>Share of its own misses a team gets back</td>
-            <td className="num">{pctOf(W.oreb)}</td>
-          </tr>
-          <tr>
-            <td>Turnover margin</td>
-            <td>Turnovers forced minus committed, per 100 possessions</td>
-            <td className="num">{pctOf(W.turnovers)}</td>
-          </tr>
-          <tr>
-            <td>Three-point shooting</td>
-            <td>Three-point percentage</td>
-            <td className="num">{pctOf(W.three)}</td>
-          </tr>
-          <tr>
-            <td>Recruiting</td>
-            <td>
-              The incoming freshman class, by national ranking: a top-5
-              recruit counts most, a top-100 one a little, capped at{" "}
-              {p.RECRUIT_CAP} so one class can&rsquo;t outweigh a roster
-            </td>
-            <td className="num">{pctOf(W.recruits)}</td>
-          </tr>
-        </tbody>
-      </table>
+      {m ? (
+        <>
+          <h3>What goes in</h3>
+          <p>
+            The bars show how hard each factor pulls on the rating right now, for a team one
+            standard deviation above average on it. They move as the season does.
+          </p>
+          <FactorTable title="Known beforehand" rows={known} max={max} />
+          <FactorTable title="Shown in its games" rows={shown} max={max} />
+          <p>
+            Scoring margin can look oddly small next to the rest. That is the model saying it
+            would sooner know how a margin was built than how big it was: shots, turnovers,
+            rebounds and free throws add up to the margin, and some of those repeat from game to
+            game much better than others.
+          </p>
+        </>
+      ) : (
+        <p>
+          The weights are fitted once {p.MIN_MODEL_GAMES} games have been played. Until then the
+          ranking is the preseason projection described below.
+        </p>
+      )}
 
-      <h3>Outliers: the identity bonus</h3>
+      <h3>Measuring what a team has shown</h3>
       <p>
-        Three kinds of team get lifted beyond their overall numbers, and
-        they&rsquo;re marked in the table. <strong>Elite offense</strong> and{" "}
-        <strong>Elite defense</strong> are teams whose projected scoring, or
-        stopping, is far above the rest of Division I.{" "}
-        <strong>Wins the margins</strong> is the methodical team
-        that out-rebounds and out-possesses opponents: offensive rebounding
-        and turnover margin together, far above the field. A team qualifies
-        when it&rsquo;s more than {id.threshold} standard deviations above
-        average at either, which is roughly the top 1% of the country, and
-        each step past that adds to its score. Only its stronger identity
-        counts.
+        A raw average punishes a hard schedule and trusts a small sample too much. So each
+        in-season measure is solved for every team at once, with every game as one equation:
+      </p>
+      <code className="rank-eq">
+        {"game value = h x home  +  level(home) - level(away)  +  noise\n\nminimise   sum of (game value - prediction)^2  +  k x sum of level^2"}
+      </code>
+      <p>
+        The first line is the schedule adjustment: a team&rsquo;s level is whatever explains its
+        games once each opponent&rsquo;s level is accounted for. The penalty in the second line is
+        the sample-size correction: a team with n games keeps n / (n + k) of what its games show,
+        and the rest is pulled to average. k is different for every measure and isn&rsquo;t picked
+        by us; it is the value that best predicts games held out of the fit. Shot quality uses the
+        same idea shot by shot (
+        <Link href="/shot-quality/method">explained here</Link>).
+      </p>
+      <p>
+        One blowout shouldn&rsquo;t count like three ordinary wins, so margins are capped at the
+        level only one game in forty reaches this season. The home edge h is estimated from the
+        games too{m ? <>; right now it is {m.home_edge.toFixed(1)} points per 100 possessions</> : null}.
       </p>
 
+      <h3>Finding the weights</h3>
+      <p>
+        Each game played so far is predicted from what was known <em>before it tipped</em>: the
+        known factors, and every in-season measure rebuilt from earlier games only. A game never
+        helps predict itself. The weights are the ones that make those predictions closest:
+      </p>
+      <code className="rank-eq">
+        {"minimise   sum over games of (margin - predicted margin)^2  +  p x (sum of w^2 + sum of v^2)"}
+      </code>
+      <p>
+        This is ridge regression. The penalty p keeps any factor from earning a big weight on thin
+        evidence, and factors that say nearly the same thing share the credit instead of fighting
+        over it. Both p and c above are chosen by cross-validation: the games are split into five
+        groups, each group is predicted by a fit that never saw it, and the values that predict
+        best are kept.
+      </p>
+
+      {m && (
+        <>
+          <h3>Does it predict?</h3>
+          <p>
+            The test is the same held-out prediction, across all {m.games.toLocaleString("en-US")}{" "}
+            games between Division I teams so far. The number is the typical miss, in points per
+            100 possessions; lower is better.
+          </p>
+          <div className="rank-proof">
+            <div>
+              <strong>{m.cv_error.toFixed(1)}</strong>
+              <span>This model</span>
+            </div>
+            <div>
+              <strong>{m.cv_previous.toFixed(1)}</strong>
+              <span>The formula it replaced: preseason rating plus scoring margin</span>
+            </div>
+            <div>
+              <strong>{m.cv_baseline.toFixed(1)}</strong>
+              <span>Knowing nothing but who is at home</span>
+            </div>
+          </div>
+          <p>
+            {better > 0
+              ? `That is about ${better} percent closer than the formula it replaced. `
+              : "So far that is no closer than the formula it replaced. "}
+            Single games are noisy, so no rating gets near zero, and the gap is modest this early;
+            the weights are refitted as games come in.
+          </p>
+        </>
+      )}
+
+      <h3>The record</h3>
+      <p>
+        A model built only to predict the next game has no reason to care who won the last one. A
+        ranking does. So each team also gets credit for results, measured as wins above
+        expectation:
+      </p>
+      <code className="rank-eq">
+        {"wins above expectation = sum over its games of  (1 if won, 0 if lost) - P\n\nP = chance a borderline Top 25 team wins that game\n  = Phi( (borderline rating - opponent rating + home edge) / typical miss )"}
+      </code>
+      <p>
+        Phi is the normal curve, and the ratings and the typical miss come from the model above.
+        Beating a strong team on the road, a game a borderline team usually loses, earns nearly a
+        full win. Beating a weak team at home earns almost nothing, and losing to one costs nearly
+        a full win. A 4&ndash;4 team that the model still likes on paper is pulled down; an
+        unbeaten team with good wins is pushed up.
+      </p>
+      <code className="rank-eq">
+        {"final rating = (1 - s) x model rating  +  s x record rating\n\ns = share x (1 - trust)"}
+      </code>
+      <p>
+        The record rating is wins above expectation put on the same scale as the model&rsquo;s
+        ratings (same average, same spread). The share s grows with games played, exactly as the
+        preseason picture fades: a record of three games says little, a record of twenty says a
+        lot.{" "}
+        {m?.results_share
+          ? `At most, the record is ${Math.round(100 * m.results_share)} percent of a team's rating. `
+          : ""}
+        That ceiling is the one number in the whole ranking that is our judgment and not a fit:
+        how much winning should count is a question about what a ranking is for, and no data
+        settles it.
+      </p>
+
+      <h3>The preseason inputs</h3>
       <ol>
         <li>
-          <strong>Start from last season&rsquo;s box scores.</strong> Every
-          Division I team&rsquo;s 2025-26 totals: possessions, points,
-          offensive and defensive rebounds, turnovers and three-pointers,
-          for the team and its opponents.
+          <strong>Roster projection.</strong> Last season&rsquo;s box scores for every Division I
+          team, adjusted for schedule, then carried onto this season&rsquo;s rosters player by
+          player: each returning player and transfer brings his own scoring efficiency, rebounding,
+          turnovers and shooting, weighted by minutes. Small samples are pulled toward average, and
+          minutes nobody on the roster played last season are filled from the program&rsquo;s track
+          record.
         </li>
         <li>
-          <strong>Adjust every stat for competition.</strong> Forcing 18
-          turnovers a game against weak ball-handlers isn&rsquo;t the same as
-          doing it against good ones. Each stat is corrected by how a
-          team&rsquo;s opponents did in that stat against everyone else,
-          recalculated until the numbers settle. Then competition counts a
-          second time, as its own {pctOf(W.competition)} component: the
-          average strength of the team&rsquo;s conference. That&rsquo;s what
-          keeps a mid-major with gaudy numbers from outranking a power team
-          that put up good ones against far better opponents.
+          <strong>Preseason consensus.</strong> The rank position, never the underlying ratings,
+          from{" "}
+          {X.sources.map((s, i) => (
+            <span key={s.name}>
+              {i > 0 && (i === X.sources.length - 1 ? " and " : ", ")}
+              <a href={s.url} target="_blank" rel="noopener noreferrer">
+                {s.name}
+              </a>
+            </span>
+          ))}
+          . It is one factor among the rest, with a fitted weight like any other, and it fades with
+          the others as games are played.
         </li>
         <li>
-          <strong>Follow the players to their 2026-27 teams.</strong> Every
-          returning player and transfer brings his own offensive rating,
-          offensive rebounding, turnovers and three-point shooting, weighted
-          by how many minutes he played and corrected for the schedule his
-          old team faced. Small samples are pulled toward average:{" "}
-          {p.SHRINK_MINUTES} minutes of average play are blended into each
-          player, and {p.SHRINK_THREES} average three-point attempts into
-          each roster.
+          <strong>Our calls.</strong> Where we know something the numbers don&rsquo;t weigh enough,
+          like a team that lost its top scorers, we move its starting point by a few rating points
+          and tag it &ldquo;Our call&rdquo; with the reason. It fades by the same trust factor.
         </li>
         <li>
-          <strong>Fill the unknown minutes with the program.</strong>{" "}
-          Freshmen, international signings and players new to Division I
-          have no college numbers. Their minutes are credited at{" "}
-          {pctOf(p.PROGRAM_CARRYOVER)} of how far above average the program
-          was last season. Good programs replace talent with talent.
-        </li>
-        <li>
-          <strong>Carry defense with the program.</strong> Box scores
-          can&rsquo;t pin defense or forced turnovers on individual players,
-          and defense is the most coach-driven part of the game. So a team
-          keeps {pctOf(p.CONTINUITY_BASE)} of last season&rsquo;s defensive
-          edge for its coach and system, plus up to{" "}
-          {pctOf(p.CONTINUITY_RETURN)} more depending on how many minutes
-          return.
-        </li>
-        <li>
-          <strong>Score the preseason.</strong> Each component becomes a
-          standard score across all Division I teams (how many standard
-          deviations above or below average), multiplied by its weight and
-          added up, then blended with the outside rankings above. That gives
-          every team a preseason rating, put in the same units as the
-          in-season one: points per 100 possessions better than an average
-          team.
-        </li>
-        <li>
-          <strong>Then play the games, slowly.</strong> Once the season
-          starts, the box score of every finished game is a piece of
-          evidence. A team&rsquo;s scoring margin per 100 possessions is
-          credited for who it came against and where (a true home game is
-          worth {p.EM_HOME_EDGE}), the way KenPom and Torvik build their
-          ratings: beating a weak team by what a strong team should earns
-          nothing, and doing it to a strong team earns a lot. Blowouts count
-          no bigger than {p.EM_GAME_CAP} points per 100 possessions. The
-          preseason rating counts as {p.PRIOR_GAMES} games of evidence, so a
-          single game moves a team about a tenth of the way toward how it
-          played, and by midseason the games have taken over. That is{" "}
-          {pctOf(p.POWER_SHARE)} of the score.
-        </li>
-        <li>
-          <strong>And a little for winning.</strong> The other{" "}
-          {pctOf(1 - p.POWER_SHARE)} is results: each final is compared with
-          what the ratings expected, a win worth {p.WIN_BONUS} points more
-          than a loss by the same margin. Winning never costs a team and
-          losing never helps one. Games still in progress don&rsquo;t count.
-        </li>
-        <li>
-          <strong>Rank.</strong> The top {RANKED} are ranked and the next{" "}
-          {p.HONORABLE} are honorable mentions. All of this reruns every hour
-          on game days, as box scores and final scores come in.
-        </li>
-        <li>
-          <strong>Our calls.</strong> Where we know something the numbers
-          don&rsquo;t weigh enough, like a team that lost its top scorers, we
-          move its preseason rating by a few points and tag it &ldquo;Our
-          call&rdquo; with the reason. It fades with the rest of the
-          preseason as games are played, so the results still decide.
-        </li>
-        <li>
-          <strong>Our picks.</strong> We can place a team by hand when we
-          see something the numbers don&rsquo;t. Those teams are tagged
-          &ldquo;Our pick&rdquo; with the spot the formula alone gave them,
-          and everyone else keeps the formula&rsquo;s order around them.
+          <strong>Our picks.</strong> We can place a team by hand when we see something the numbers
+          don&rsquo;t. Those teams are tagged &ldquo;Our pick&rdquo; with the spot the formula alone
+          gave them, and everyone else keeps the formula&rsquo;s order around them. The top{" "}
+          {RANKED} are ranked and the next {p.HONORABLE} are honorable mentions.
         </li>
       </ol>
 
       <h3>What it can&rsquo;t see</h3>
       <p>
-        Freshmen, including five-stars, count only through their
-        program&rsquo;s track record, so teams rebuilt around a top recruiting
-        class can sit lower here than in the polls. Coaching changes aren&rsquo;t modeled.
-        Players confirmed out for the season, such as UConn&rsquo;s Solo
-        Ball and St. John&rsquo;s Donnie Freeman, are removed. Because the
-        formula leans on hustle stats, a team that wins with size and
-        half-court defense but doesn&rsquo;t force turnovers can rank a little
-        lower here than in most polls. That&rsquo;s deliberate.
+        Freshmen, including
+        five-stars, enter only through the recruiting factor and their program&rsquo;s track
+        record until they have played. Coaching changes and injuries aren&rsquo;t modeled, except
+        that players confirmed out for the season are removed. And the weights are learned from
+        one season&rsquo;s games, so early on they lean on the preseason picture and can shift
+        from week to week.
       </p>
 
       <h3>Where the numbers come from</h3>

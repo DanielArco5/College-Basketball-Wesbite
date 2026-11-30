@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/Link";
 
 /** Small pieces the ranking pages share. */
 

@@ -30,14 +30,15 @@
  *   5. Each component becomes a z-score across D1, weighted, summed.
  *   6. Once 2026-27 games are played, NCAA.com's official totals
  *      (scripts/ncaa-stats.ts) fill the stat columns. Display only.
- *   7. Blended with KenPom, Torvik and ESPN's preseason ranks.
- *   8. In-season power rating (ratePower): every game's margin per 100
- *      possessions from the box scores (player_game_stats), credited for
- *      opponent and site, the way KenPom and Torvik do it. The preseason
- *      rating counts as PRIOR_GAMES games, so one game moves a team about
- *      a tenth of the way. POWER_SHARE of the score.
- *   9. The rest is results (rateResults, ESPN final scores): wins never
- *      cost a team, losses never help, blowouts are capped.
+ *   7. Blended with KenPom, Torvik and ESPN's preseason ranks. Steps 1-7
+ *      are the preseason projection: the ranking itself until enough
+ *      games exist, and afterwards just inputs to step 8.
+ *   8. The rating model (lib/team-model.ts). Each team's factors (the
+ *      preseason pieces, experience, size, continuity, and this season's
+ *      scoring margin, turnovers, rebounding, free throws and shot
+ *      quality, each adjusted for schedule) get weights fitted to predict
+ *      every game from what was known before it tipped. No hand weights.
+ *   9. Records from ESPN's final scores, for the page only.
  *   Each row also carries yesterday's rank, a rank trend, and its last
  *   and next game, for the page.
  *
@@ -45,7 +46,10 @@
  * player_seasons rows for 2027, lib/formula-2027.json, lib/conferences-2027.json
  * (the 2026-27 alignment), and today's row in
  * formula_snapshots, which the site reads (the JSON is its fallback).
- * --no-publish skips the snapshot, for trying out a change locally.
+ * --no-publish skips the snapshot and the roster rows, for trying out a
+ * change locally without touching the database. --quality rebuilds the
+ * shot-quality ratings from the season's shots instead of reading the
+ * export's copy (data/2027/quality.json).
  * The method text in app/rankings/Formula.tsx describes this file; keep
  * the two in step.
  */
@@ -53,6 +57,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { EXTERNAL_DEPTH, EXTERNAL_SOURCES } from "../lib/external-ranks";
+import { buildQuality, type QualityFile } from "../lib/shot-quality-build";
+import { rateTeams, type Matchup } from "../lib/shot-quality";
+import { chooseK, fitOnce, ridge, standardize, type ModelGame } from "../lib/team-model";
+import { fetchSeasonShots } from "./shots";
 
 const SEASON_FROM = 2026;
 const SEASON_TO = 2027;
@@ -149,42 +157,38 @@ const IN_SEASON_FILE = process.env.IN_SEASON_FILE ?? `${CACHE}/ncaa-team-${SEASO
 /** ESPN's 2026-27 final scores, written by scripts/game-results.ts. */
 const RESULTS_FILE = process.env.RESULTS_FILE ?? `${CACHE}/results-${SEASON_TO}.json`;
 
+/** Spread of D1 team ratings, in points per 100 possessions (preseason scale only). */
+const EM_SD = 12;
+/** Games needed before the model's weights can be fitted at all. */
+const MIN_MODEL_GAMES = 150;
 /**
- * Results rating (step 8). The preseason score becomes a rating in
- * points, then every final game moves both teams by RESULT_K times how
- * far the result beat the expected margin. A win always counts for
- * WIN_BONUS more than a loss by the same margin, and blowouts are capped
- * so running up the score earns nothing past MARGIN_CAP.
+ * One blowout shouldn't outweigh three ordinary games. Margins are capped
+ * at this percentile of the season's own margins, so the cap follows the
+ * data instead of being a number we picked.
  */
-/** Spread of D1 team ratings, in points per game. */
-const POINTS_SD = 11;
-/** Points a true home game is worth. */
-const HOME_EDGE = 3;
-const MARGIN_CAP = 20;
-const WIN_BONUS = 4;
-const RESULT_K = 0.12;
-
+const MARGIN_PERCENTILE = 0.975;
 /**
- * Power rating (step 8), the core of the in-season ranking. Each game's
- * scoring margin per 100 possessions, from the box scores, is credited
- * for who it came against and where, the way KenPom and Torvik build
- * theirs. The preseason rating counts as PRIOR_GAMES games of evidence,
- * so one game moves a team about a tenth of the way toward what it
- * showed, and a whole season's worth overrides the preseason.
+ * The method this model replaced (preseason rating counted as ten games,
+ * a fixed home edge), kept only to score it on the same held-out games.
  */
 const PRIOR_GAMES = 10;
-/** Spread of D1 power ratings, in points per 100 possessions. */
-const EM_SD = 12;
-/** Points per 100 possessions a true home game is worth. */
 const EM_HOME_EDGE = 3.5;
-/** A blowout counts no bigger than this, per 100 possessions. */
-const EM_GAME_CAP = 30;
-/** Share of the final score from the power rating; the rest is results. */
-const POWER_SHARE = 0.8;
+/**
+ * How much the record counts, at most: the share of the final rating
+ * taken from wins above expectation once a team has played many games.
+ * This is the one setting here that is a judgment and not a fit. A model
+ * built only to predict the next game has no reason to care who actually
+ * won; a ranking does.
+ */
+const RESULTS_SHARE = 0.35;
+/** The "borderline Top 25 team" results are measured against: the average of these ranks. */
+const BUBBLE_RANKS = [21, 30] as const;
+/** Candidates for how many games the preseason picture is worth; the best predictor wins. */
+const PRIOR_GRID = [1, 2, 3, 4, 6, 8, 12, 16, 24, 36];
+/** Shot-quality ratings: the export's copy, or this script's own. */
+const QUALITY_FILES = [`data/${SEASON_TO}/quality.json`, `${CACHE}/quality-${SEASON_TO}.json`];
 /** Days of rank history kept for the trend line. */
 const TREND_DAYS = 30;
-/** A non-D1 opponent rates this many points below the 10th-worst D1 team. */
-const NON_D1_GAP = 8;
 
 /**
  * CBBD's 2027 rosters drop departed players but, for most teams, don't
@@ -334,6 +338,12 @@ async function main() {
     cached<Recruit[]>("recruits-2026.json", "/recruiting/players", { year: 2026 }, refresh),
   ]);
 
+  // The season before last, only for how much Division I basketball each
+  // player had behind him coming into this one.
+  const playerSeasonsBefore = await cached<PlayerSeason[]>(
+    "player-stats-2025.json", "/stats/player/season", { season: SEASON_FROM - 1 }, refresh,
+  );
+
   const teams = await selectAll<{
     id: number;
     school: string;
@@ -438,7 +448,7 @@ async function main() {
 
   // ── 3. Project onto 2026-27 rosters ───────────────────────────────
   const d1Rosters = rosters.filter((t) => d1.has(t.teamId) && t.players.length);
-  await saveRosters(d1Rosters);
+  if (!process.argv.includes("--no-publish")) await saveRosters(d1Rosters);
 
   // A player who switched teams mid-season has a row per team; keep the
   // team where he played most.
@@ -677,16 +687,244 @@ async function main() {
   }
   const preseason = blended.map((b, i) => b + (ADJUSTMENTS[schools[i]]?.points ?? 0) * toScore);
 
-  // ── 8. Power rating from this season's box scores ─────────────────
+  // ── 8. The rating model ───────────────────────────────────────────
+  // Everything above is one input among several from here on. Each
+  // factor gets a weight fitted to this season's games
+  // (lib/team-model.ts); none of them is set by hand.
   const teamIds = rows.map((r) => r.team_id);
-  const power = await ratePower(teamIds, preseason);
+  const n = rows.length;
+  const soFar = await seasonSoFar(teamIds, rosters, playerSeasons, playerSeasonsBefore);
+  const quality = await shotQuality(new Set(teamIds));
+  const index = new Map(teamIds.map((id, i) => [id, i]));
 
-  // ── 9. Results: wins and losses, lightly ──────────────────────────
-  const results = rateResults(teamIds, preseason);
-  const scores = power.score.map((p, i) => POWER_SHARE * p + (1 - POWER_SHARE) * results.score[i]);
-  // Shown as a KenPom-style margin: points per 100 possessions better
-  // than an average D1 team, on a neutral floor.
-  const rating = scores.map((x) => (x - power.avg) * power.scale);
+  // Where the outside rankings put a team, on a log scale: the gap
+  // between No. 1 and No. 5 matters more than between No. 30 and No. 34.
+  // A team none of them list sits where the average unlisted team would.
+  const unlisted = mean(
+    Array.from({ length: Math.max(n - EXTERNAL_DEPTH, 1) }, (_, k) => -Math.log(EXTERNAL_DEPTH + 1 + k)),
+  );
+  const consensus = external.map((rk) => (rk === null ? unlisted : -Math.log(rk)));
+
+  // What is known about a team before it plays: fixed all season, and
+  // counted for less with every game (see `trust` below).
+  const KNOWN: { key: string; label: string; group: FactorGroup; values: (number | null | undefined)[] }[] = [
+    { key: "proj_net", label: "Roster projection", group: "preseason", values: rows.map((r) => r.proj.offense - r.proj.defense) },
+    { key: "last_net", label: "Last season's efficiency", group: "preseason", values: rows.map((r) => r.proj.lastNet) },
+    { key: "last_win", label: "Last season's record", group: "preseason", values: rows.map((r) => r.proj.winPct) },
+    { key: "conference", label: "Conference strength", group: "preseason", values: rows.map((r) => r.proj.competition) },
+    { key: "recruits", label: "Recruiting class", group: "preseason", values: rows.map((r) => recruitScore(r.team_id)) },
+    { key: "consensus", label: "Preseason consensus", group: "preseason", values: consensus },
+    { key: "experience", label: "Experience", group: "roster", values: teamIds.map((id) => soFar.roster.get(id)?.experience) },
+    { key: "height", label: "Size", group: "roster", values: teamIds.map((id) => soFar.roster.get(id)?.height) },
+    { key: "continuity", label: "Continuity", group: "roster", values: teamIds.map((id) => soFar.roster.get(id)?.continuity) },
+  ];
+  // What its games show, each adjusted for opponents and pulled toward
+  // average while the sample is small.
+  const SHOWN: { key: string; label: string; group: FactorGroup }[] = [
+    { key: "margin", label: "Scoring margin", group: "results" },
+    { key: "turnovers", label: "Turnover margin", group: "possession" },
+    { key: "rebounding", label: "Rebounding margin", group: "possession" },
+    { key: "free_throws", label: "Free throw rate margin", group: "possession" },
+    { key: "sq_off_looks", label: "Shot quality: looks created", group: "shots" },
+    { key: "sq_off_makes", label: "Shot quality: shot making", group: "shots" },
+    { key: "sq_def_looks", label: "Shot quality: looks allowed", group: "shots" },
+    { key: "sq_def_makes", label: "Shot quality: makes allowed", group: "shots" },
+  ];
+  const known = KNOWN.map((f) => standardize(f.values));
+  // Our calls are a known head start, in rating points, not something
+  // for the model to estimate.
+  const offset = schools.map((name) => ADJUSTMENTS[name]?.points ?? 0);
+
+  // Before enough games exist to fit anything, the preseason projection
+  // stands on its own, on the same points scale.
+  const preAvg = mean(preseason);
+  const preScale = EM_SD / Math.sqrt(mean(preseason.map((x) => (x - preAvg) ** 2)));
+  const preseasonPoints = preseason.map((x) => (x - preAvg) * preScale);
+
+  let model: null | {
+    weights: ReturnType<typeof ridge>;
+    rating: number[];
+    trust: number[];
+    today: number[][];
+    spread: number[];
+    k: number[];
+    priorGames: number;
+    previousError: number;
+    baselineError: number;
+  } = null;
+
+  if (soFar.games.length >= MIN_MODEL_GAMES) {
+    const games = soFar.games;
+    const none = Array.from({ length: n }, () => [] as number[]);
+    const BOX = ["margin", "tov", "reb", "ft"] as const;
+    const as = (list: typeof games, pick: (typeof BOX)[number]): ModelGame[] =>
+      list.map((g) => ({ home: g.home, away: g.away, site: g.site, margin: g[pick] }));
+    // How many games "average" is worth on each measure: the value that
+    // best predicts games held out of the fit.
+    const k = BOX.map((pick) => chooseK(as(games, pick), n));
+
+    // Shots by game, for shot quality as of any day.
+    const shotGames = (quality?.games ?? []).flatMap((g) => {
+      const day = soFar.dayOf.get(g[0]);
+      return day && index.has(g[1]) && index.has(g[2])
+        ? [{ day, off: index.get(g[1])!, def: index.get(g[2])!, tally: { n: g[3], pts: g[4], xpts: g[5], xsq: g[6], luck: g[7] } }]
+        : [];
+    });
+
+    /** Every team on every measure, from the games before `day` (all of them if omitted). */
+    const snapshot = (day?: string) => {
+      const prior = day ? games.filter((g) => g.day < day) : games;
+      const played = Array<number>(n).fill(0);
+      for (const g of prior) {
+        played[g.home]++;
+        played[g.away]++;
+      }
+      const levels = BOX.map((pick, j) =>
+        prior.length ? fitOnce(as(prior, pick), none, k[j], 1).rating : Array<number>(n).fill(0),
+      );
+      // Shot quality the same way: one cell per offense per opponent.
+      const cells = new Map<number, Matchup>();
+      for (const g of shotGames) {
+        if (day && g.day >= day) continue;
+        const key = g.off * n + g.def;
+        const c = cells.get(key);
+        if (!c) cells.set(key, { off: g.off, def: g.def, tally: { ...g.tally } });
+        else for (const f of ["n", "pts", "xpts", "xsq", "luck"] as const) c.tally[f] += g.tally[f];
+      }
+      const sq = cells.size ? rateTeams([...cells.values()]) : null;
+      const shots = (side: "offense" | "defense", f: "quality" | "making", sign: 1 | -1) =>
+        Array.from({ length: n }, (_, i) => {
+          const r = sq?.[side].get(i);
+          return r ? sign * (r[f] - sq!.mean[f]) : 0;
+        });
+      return {
+        played,
+        shown: [
+          ...levels,
+          shots("offense", "quality", 1),
+          shots("offense", "making", 1),
+          shots("defense", "quality", -1),
+          shots("defense", "making", -1),
+        ],
+      };
+    };
+
+    const now = snapshot();
+    // Each measure in units of its own spread today, so weights compare.
+    const spread = now.shown.map((v) => Math.sqrt(mean(v.map((x) => x * x))) || 1);
+    // How much of what was known beforehand still counts for a team that
+    // has played g games: c / (c + g), the weight a prior worth c games
+    // gets in a running average. c is fitted below, not chosen.
+    const trustOf = (played: number[], c: number) => played.map((g) => c / (c + g));
+    const rowOf = (g: (typeof games)[number], snap: ReturnType<typeof snapshot>, trust: number[]) => [
+      g.site,
+      ...known.map((c) => trust[g.home] * c[g.home] - trust[g.away] * c[g.away]),
+      ...snap.shown.map((v, j) => (v[g.home] - v[g.away]) / spread[j]),
+    ];
+
+    // One row per game, built only from the games before its day. The
+    // snapshots are the slow part and don't depend on c, so they're taken
+    // once and the rows rebuilt for each candidate.
+    const days = [...new Set(games.map((g) => g.day))].sort();
+    const snaps = new Map(days.map((day) => [day, snapshot(day)]));
+    let previousSq = 0;
+    let baselineSq = 0;
+    const homeMean = mean(games.filter((g) => g.site).map((g) => g.margin));
+    for (const day of days) {
+      const old = previousMethod(games.filter((g) => g.day < day), preseasonPoints);
+      for (const g of games) {
+        if (g.day !== day) continue;
+        previousSq += (g.margin - (old[g.home] - old[g.away] + EM_HOME_EDGE * g.site)) ** 2;
+        baselineSq += (g.margin - homeMean * g.site) ** 2;
+      }
+    }
+    const fitWith = (c: number) => {
+      const design: number[][] = [];
+      const target: number[] = [];
+      for (const g of games) {
+        const snap = snaps.get(g.day)!;
+        const trust = trustOf(snap.played, c);
+        design.push(rowOf(g, snap, trust));
+        target.push(g.margin - (trust[g.home] * offset[g.home] - trust[g.away] * offset[g.away]));
+      }
+      return ridge(design, target, 1);
+    };
+    let priorGames = PRIOR_GRID[0];
+    let weights = fitWith(priorGames);
+    for (const c of PRIOR_GRID.slice(1)) {
+      const w = fitWith(c);
+      if (w.cvError < weights.cvError) [priorGames, weights] = [c, w];
+    }
+
+    const trust = trustOf(now.played, priorGames);
+    const raw = rows.map(
+      (_, i) =>
+        trust[i] * (offset[i] + sum(known.map((c, j) => c[i] * weights.beta[1 + j]))) +
+        sum(now.shown.map((v, j) => (v[i] / spread[j]) * weights.beta[1 + known.length + j])),
+    );
+    const center = mean(raw);
+    model = {
+      weights,
+      rating: raw.map((v) => v - center),
+      trust,
+      today: now.shown,
+      spread,
+      k,
+      priorGames,
+      previousError: Math.sqrt(previousSq / games.length),
+      baselineError: Math.sqrt(baselineSq / games.length),
+    };
+  }
+
+  const modelRating = model ? model.rating : preseasonPoints;
+
+  // ── 8b. Results ───────────────────────────────────────────────────
+  // The model rates how a team plays. This rates what it has actually
+  // done: wins above expectation. For every game a team has played, how
+  // likely would a borderline Top 25 team have been to win it, given the
+  // opponent and the floor? A win earns 1 minus that chance and a loss
+  // costs the chance itself, so beating a good team on the road is worth
+  // a lot, beating a bad one at home almost nothing, and losing to a bad
+  // one hurts most. Summed, put on the rating's scale, and blended in.
+  const resume = winsAboveExpectation(teamIds, modelRating, model?.weights.beta[0] ?? 0, model?.weights.cvError ?? 0);
+  const spreadOf = (xs: number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
+  const resumeScale = spreadOf(resume.wab) > 0 ? spreadOf(modelRating) / spreadOf(resume.wab) : 0;
+  const resumePoints = resume.wab.map((w) => mean(modelRating) + (w - mean(resume.wab)) * resumeScale);
+  // The record counts for more as it gets longer: the share grows with
+  // games played exactly as the preseason picture fades.
+  const resultsShare = rows.map((_, i) => (model ? RESULTS_SHARE * (1 - model.trust[i]) : 0));
+  const blendedRating = modelRating.map((r, i) => (1 - resultsShare[i]) * r + resultsShare[i] * resumePoints[i]);
+  const rating = blendedRating.map((r) => r - mean(blendedRating));
+  const scores = rating;
+  const factors = [...KNOWN, ...SHOWN];
+  // What each group of factors adds to a team's rating, in points.
+  const groupPoints = (i: number, group: FactorGroup) => {
+    if (!model) return 0;
+    const b = model.weights.beta;
+    return (
+      model.trust[i] * sum(KNOWN.map((f, j) => (f.group === group ? known[j][i] * b[1 + j] : 0))) +
+      sum(SHOWN.map((f, j) => (f.group === group ? (model.today[j][i] / model.spread[j]) * b[1 + KNOWN.length + j] : 0)))
+    );
+  };
+  const sos = rows.map((_, i) => {
+    const opp = soFar.opponents[i];
+    return opp.length ? mean(opp.map((o) => rating[o])) : 0;
+  });
+  const sqTeam = (id: number) => quality?.teams.get(id);
+
+  // ── 9. Records, for the page ──────────────────────────────────────
+  const results = tallyResults(teamIds);
+  if (model) {
+    console.log(
+      `  Model: ${soFar.games.length} games, home edge ${model.weights.beta[0].toFixed(2)}, ` +
+        `preseason worth ${model.priorGames} games, ` +
+        `average worth ${model.k.join("/")} games (margin/turnovers/rebounding/free throws), ` +
+        `weight penalty ${model.weights.penalty}.\n` +
+        `  Typical miss per 100 possessions on games it hadn't seen: ${model.weights.cvError.toFixed(2)} ` +
+        `(previous method ${model.previousError.toFixed(2)}, home edge only ${model.baselineError.toFixed(2)}).`,
+    );
+    for (const [j, f] of factors.entries()) console.log(`    ${f.label.padEnd(32)} ${model.weights.beta[1 + j].toFixed(2)}`);
+  }
 
   const ownRank = rankDesc(own);
   const ordered = rows
@@ -702,6 +940,27 @@ async function main() {
     season: SEASON_TO,
     generated_at: new Date().toISOString(),
     stage: maxGames > 0 ? "in-season" : "preseason",
+    model: model
+      ? {
+          games: soFar.games.length,
+          home_edge: round(model.weights.beta[0], 2),
+          prior_games: model.priorGames,
+          results_share: RESULTS_SHARE,
+          bubble_rating: round(resume.bubble, 1),
+          weight_penalty: model.weights.penalty,
+          margin_cap: round(soFar.cap, 1),
+          cv_error: round(model.weights.cvError, 2),
+          cv_previous: round(model.previousError, 2),
+          cv_baseline: round(model.baselineError, 2),
+          quality_as_of: quality?.generatedAt ?? null,
+          factors: factors.map((f, j) => ({
+            key: f.key,
+            label: f.label,
+            group: f.group,
+            weight: round(model.weights.beta[1 + j], 3),
+          })),
+        }
+      : null,
     in_season: maxGames > 0
       ? {
           source: live.source,
@@ -711,16 +970,12 @@ async function main() {
           max_games: maxGames,
         }
       : null,
-    weights: WEIGHTS,
-    identity: { threshold: IDENTITY_THRESHOLD, bonus: IDENTITY_BONUS },
     external: {
-      weight: EXTERNAL_WEIGHT,
       sources: EXTERNAL_SOURCES.map(({ name, url, asOf, note }) => ({ name, url, asOf, note })),
     },
     params: {
       SHRINK_MINUTES, SHRINK_THREES, PROGRAM_CARRYOVER, PRIOR_WEIGHT, TRANSFER_CREDIT, CONTINUITY_BASE,
-      CONTINUITY_RETURN, RANKED, HONORABLE, POINTS_SD, HOME_EDGE, MARGIN_CAP, WIN_BONUS, RESULT_K,
-      PRIOR_GAMES, EM_SD, EM_HOME_EDGE, EM_GAME_CAP, POWER_SHARE, RECRUIT_CAP,
+      CONTINUITY_RETURN, RANKED, HONORABLE, RECRUIT_CAP, MIN_MODEL_GAMES,
     },
     sources: {
       stats: "CollegeBasketballData season box-score totals, 2025-26",
@@ -741,8 +996,27 @@ async function main() {
       conference: r.conference,
       score: round(scores[i], 3),
       rating: round(rating[i], 1),
-      power_games: power.games[i],
-      sos: power.games[i] ? round(power.sos[i], 1) : null,
+      // Before the record is blended in, and the record itself.
+      model_rating: round(modelRating[i], 1),
+      wab: round(resume.wab[i], 2),
+      record_points: round(rating[i] - modelRating[i], 1),
+      // How much of the preseason picture still counts for this team.
+      prior_share: model ? round(model.trust[i], 3) : 1,
+      // Where the rating comes from, in points per 100.
+      why: {
+        preseason: round(groupPoints(i, "preseason"), 1),
+        roster: round(groupPoints(i, "roster"), 1),
+        results: round(groupPoints(i, "results"), 1),
+        shots: round(groupPoints(i, "shots"), 1),
+        possession: round(groupPoints(i, "possession"), 1),
+      },
+      exp_minutes: Math.round(soFar.roster.get(r.team_id)?.experience ?? 0),
+      height_in: round(soFar.roster.get(r.team_id)?.height ?? 0, 1),
+      continuity: round(soFar.roster.get(r.team_id)?.continuity ?? 0, 3),
+      sq_rating: sqTeam(r.team_id)?.rating ?? null,
+      sq_rank: sqTeam(r.team_id)?.rank ?? null,
+      power_games: soFar.opponents[i].length,
+      sos: soFar.opponents[i].length ? round(sos[i], 1) : null,
       prev_rk: before.get(r.team_id)?.rk ?? null,
       trend: [...(before.get(r.team_id)?.trend ?? []), n + 1].slice(-TREND_DAYS),
       last_game: lastGame(r.team_id, games2027, d1),
@@ -848,15 +1122,55 @@ type Result = {
   away_pts: number;
 };
 
+/** The standard normal distribution function (Abramowitz-Stegun 26.2.17). */
+function normalCdf(z: number) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const tail =
+    Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI) *
+    t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z >= 0 ? 1 - tail : tail;
+}
+
 /**
- * Preseason scores moved by every final game, in date order. Scores stay
- * on the preseason scale (0 is a typical D1 team), so a team that hasn't
- * played keeps exactly its preseason score.
+ * Wins above expectation for every team, from ESPN's final scores.
+ *
+ *     wab = sum over its games of  (1 if won, else 0) - P(bubble team wins)
+ *     P   = Phi( (bubble - opponent + home edge) / sigma )
+ *
+ * `bubble` is the rating of a borderline Top 25 team, `sigma` the model's
+ * typical miss on one game, and Phi the normal curve. An opponent outside
+ * Division I is treated as one a bubble team always beats: no credit for
+ * the win, full cost for the loss.
  */
-function rateResults(teamIds: number[], preseason: number[]) {
+function winsAboveExpectation(teamIds: number[], rating: number[], homeEdge: number, sigma: number) {
+  const out = { wab: teamIds.map(() => 0), bubble: 0 };
+  if (!existsSync(RESULTS_FILE) || sigma <= 0) return out;
+  const file = JSON.parse(readFileSync(RESULTS_FILE, "utf8")) as { games: Result[] };
+  const index = new Map(teamIds.map((id, i) => [id, i]));
+  const sorted = [...rating].sort((a, b) => b - a);
+  out.bubble = mean(sorted.slice(BUBBLE_RANKS[0] - 1, BUBBLE_RANKS[1]));
+  for (const g of file.games) {
+    const margin = g.home_pts - g.away_pts;
+    if (!Number.isFinite(margin) || margin === 0) continue;
+    const h = g.home === null ? undefined : index.get(g.home);
+    const a = g.away === null ? undefined : index.get(g.away);
+    const edge = g.neutral ? 0 : homeEdge;
+    if (h !== undefined) {
+      const p = a === undefined ? 1 : normalCdf((out.bubble - rating[a] + edge) / sigma);
+      out.wab[h] += (margin > 0 ? 1 : 0) - p;
+    }
+    if (a !== undefined) {
+      const p = h === undefined ? 1 : normalCdf((out.bubble - rating[h] - edge) / sigma);
+      out.wab[a] += (margin < 0 ? 1 : 0) - p;
+    }
+  }
+  return out;
+}
+
+/** Wins and losses from the final scores, overall and in conference. */
+function tallyResults(teamIds: number[]) {
   const n = teamIds.length;
   const out = {
-    score: [...preseason],
     games: Array<number>(n).fill(0),
     wins: Array<number>(n).fill(0),
     losses: Array<number>(n).fill(0),
@@ -867,32 +1181,15 @@ function rateResults(teamIds: number[], preseason: number[]) {
   };
   if (!existsSync(RESULTS_FILE)) return out;
   const file = JSON.parse(readFileSync(RESULTS_FILE, "utf8")) as { fetched: string; games: Result[] };
-
-  const avg = mean(preseason);
-  const scale = POINTS_SD / Math.sqrt(mean(preseason.map((s) => (s - avg) ** 2)));
-  const rating = preseason.map((s) => (s - avg) * scale);
   const index = new Map(teamIds.map((id, i) => [id, i]));
-  const nonD1 = [...rating].sort((a, b) => a - b)[9] - NON_D1_GAP;
-  const of = (id: number | null) => (id === null ? undefined : index.get(id));
-
-  for (const g of [...file.games].sort((a, b) => a.date.localeCompare(b.date))) {
-    const h = of(g.home);
-    const a = of(g.away);
+  for (const g of file.games) {
+    const h = g.home === null ? undefined : index.get(g.home);
+    const a = g.away === null ? undefined : index.get(g.away);
     if (h === undefined && a === undefined) continue;
     const margin = g.home_pts - g.away_pts;
     if (!Number.isFinite(margin) || margin === 0) continue;
-    const cap = MARGIN_CAP + WIN_BONUS;
-    const expected = Math.max(-cap, Math.min(cap,
-      (h === undefined ? nonD1 : rating[h]) - (a === undefined ? nonD1 : rating[a]) + (g.neutral ? 0 : HOME_EDGE),
-    ));
-    const result = Math.sign(margin) * (Math.min(Math.abs(margin), MARGIN_CAP) + WIN_BONUS);
-    // Winning never costs a team and losing never helps one: a favorite
-    // that wins by less than expected just stays put.
-    const raw = RESULT_K * (result - expected);
-    const move = margin > 0 ? Math.max(raw, 0) : Math.min(raw, 0);
     for (const [i, sign] of [[h, 1], [a, -1]] as const) {
       if (i === undefined) continue;
-      rating[i] += sign * move;
       out.games[i]++;
       const won = sign * margin > 0;
       if (won) out.wins[i]++;
@@ -901,74 +1198,127 @@ function rateResults(teamIds: number[], preseason: number[]) {
     }
     out.final++;
   }
-
-  out.score = rating.map((r) => r / scale + avg);
   out.fetched = file.fetched;
   return out;
 }
 
-// ── Power rating (box scores) ─────────────────────────────────────────
+// ── This season so far (box scores) ───────────────────────────────────
+
+type FactorGroup = "preseason" | "roster" | "results" | "shots" | "possession";
+
+/** One game between two rated teams: the home side's margin on each measure. */
+type SeasonGame = ModelGame & {
+  id: number;
+  /** Eastern date, "2026-11-25". */
+  day: string;
+  /** Turnovers forced minus committed, per 100 possessions. */
+  tov: number;
+  /** Offensive rebounding percentage, ours minus theirs. */
+  reb: number;
+  /** Free throw attempts per field goal attempt, ours minus theirs. */
+  ft: number;
+};
 
 type GameLine = {
   game_id: number;
   team_id: number;
-  opponent_id: number | null;
+  player_id: number | null;
   is_home: boolean | null;
   start_date: string | null;
+  minutes: number | null;
   points: number | null;
   fga: number | null;
   oreb: number | null;
+  dreb: number | null;
   turnovers: number | null;
   fta: number | null;
 };
 
+type TeamGame = {
+  game: number;
+  team: number;
+  home: boolean | null;
+  date: string;
+  pts: number;
+  poss: number;
+  fga: number;
+  fta: number;
+  oreb: number;
+  dreb: number;
+  tov: number;
+};
+
 /**
- * Opponent-adjusted scoring margin per 100 possessions, blended with the
- * preseason rating. Every game is a piece of evidence: "A beat B by m per
- * 100 possessions at home" says A is m + B's rating - home edge. A team's
- * rating is the average of that evidence and its preseason rating, which
- * counts as PRIOR_GAMES games; repeated until the ratings settle, since
- * each depends on the opponents'. Beating a weak team by the margin a
- * strong team should doesn't move it; doing it to a strong team does.
- * Before supabase/game-logs.sql (no box scores) everyone keeps their
- * preseason rating.
+ * Everything the model needs from 2026-27 box scores (player_game_stats):
+ *
+ *   games      one row per game between two rated teams, as the home
+ *              team's margin per 100 possessions, capped at the season's
+ *              own 97.5th percentile so a blowout counts as a big win and
+ *              no more.
+ *   roster     who is actually playing, weighted by minutes: how much
+ *              Division I basketball they had played before this season
+ *              (experience), how tall they are (size), and how many of
+ *              those minutes go to players who were here last season
+ *              (continuity).
+ *   box        possession margins in those games: turnovers, rebounding,
+ *              free throw rate.
+ *
+ * Before supabase/game-logs.sql (no box scores) everything is empty and
+ * the preseason projection stands.
  */
-async function ratePower(teamIds: number[], preseason: number[]) {
-  const n = teamIds.length;
-  const avg = mean(preseason);
-  const scale = EM_SD / Math.sqrt(mean(preseason.map((s) => (s - avg) ** 2)));
-  const prior = preseason.map((s) => (s - avg) * scale);
+async function seasonSoFar(
+  teamIds: number[],
+  rosters: RosterTeam[],
+  lastSeason: PlayerSeason[],
+  seasonBefore: PlayerSeason[],
+) {
+  const index = new Map(teamIds.map((id, i) => [id, i]));
   const out = {
-    score: [...preseason],
-    games: Array<number>(n).fill(0),
-    sos: Array<number>(n).fill(0),
-    avg,
-    scale,
+    games: [] as SeasonGame[],
+    opponents: teamIds.map(() => [] as number[]),
+    roster: new Map<number, { experience: number; height: number | null; continuity: number }>(),
+    /** Eastern date of every game with a box score, by game id. */
+    dayOf: new Map<number, string>(),
+    cap: 0,
   };
 
   let lines: GameLine[];
   try {
     lines = await selectAll<GameLine>(
       "player_game_stats",
-      "game_id, team_id, opponent_id, is_home, start_date, points, fga, oreb, turnovers, fta",
-      "game_id",
+      "game_id, team_id, player_id, is_home, start_date, minutes, points, fga, oreb, dreb, turnovers, fta",
+      "game_id, team_id, player_id",
       { season: SEASON_TO },
     );
   } catch (e) {
-    console.warn(`  No box scores (${e instanceof Error ? e.message : e}); power rating = preseason.`);
+    console.warn(`  No box scores (${e instanceof Error ? e.message : e}); rating = preseason.`);
     return out;
   }
 
-  // Player lines up to one line per team per game.
-  const team = new Map<string, { game: number; team: number; home: boolean | null; date: string; pts: number; poss: number }>();
+  // Player lines up to one line per team per game, and minutes per player.
+  const team = new Map<string, TeamGame>();
+  const minutes = new Map<number, Map<number, number>>();
   for (const l of lines) {
     const key = `${l.game_id}:${l.team_id}`;
-    const t = team.get(key) ?? { game: l.game_id, team: l.team_id, home: l.is_home, date: l.start_date ?? "", pts: 0, poss: 0 };
+    let t = team.get(key);
+    if (!t) {
+      t = { game: l.game_id, team: l.team_id, home: l.is_home, date: l.start_date ?? "", pts: 0, poss: 0, fga: 0, fta: 0, oreb: 0, dreb: 0, tov: 0 };
+      team.set(key, t);
+    }
     t.pts += l.points ?? 0;
+    t.fga += l.fga ?? 0;
+    t.fta += l.fta ?? 0;
+    t.oreb += l.oreb ?? 0;
+    t.dreb += l.dreb ?? 0;
+    t.tov += l.turnovers ?? 0;
     t.poss += (l.fga ?? 0) - (l.oreb ?? 0) + (l.turnovers ?? 0) + 0.475 * (l.fta ?? 0);
-    team.set(key, t);
+    if (l.player_id !== null && (l.minutes ?? 0) > 0) {
+      let m = minutes.get(l.team_id);
+      if (!m) minutes.set(l.team_id, (m = new Map()));
+      m.set(l.player_id, (m.get(l.player_id) ?? 0) + l.minutes!);
+    }
   }
-  const byGame = new Map<number, (typeof team extends Map<string, infer V> ? V : never)[]>();
+  const byGame = new Map<number, TeamGame[]>();
   for (const t of team.values()) byGame.set(t.game, [...(byGame.get(t.game) ?? []), t]);
 
   // ESPN knows which games were on a neutral floor; the box scores don't.
@@ -978,54 +1328,144 @@ async function ratePower(teamIds: number[], preseason: number[]) {
       .map((g) => pairKey(g.date, g.home!, g.away!)),
   );
 
-  const index = new Map(teamIds.map((id, i) => [id, i]));
-  const nonD1 = [...prior].sort((a, b) => a - b)[9] - EM_SD;
-  const games: { a: number; b: number; margin: number; edge: number }[] = [];
-  for (const sides of byGame.values()) {
+  const easternDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  for (const t of team.values()) if (t.date) out.dayOf.set(t.game, easternDay(t.date));
+
+  // Games between two rated teams only, in a fixed order so the
+  // cross-validation folds are the same on every run.
+  const raw: SeasonGame[] = [];
+  for (const sides of [...byGame.values()].sort((x, y) => x[0].game - y[0].game)) {
     if (sides.length !== 2) continue;
     const [a, b] = sides;
+    const ia = index.get(a.team);
+    const ib = index.get(b.team);
+    if (ia === undefined || ib === undefined || !a.date) continue;
     const poss = (a.poss + b.poss) / 2;
     if (poss < 40) continue; // a box score this short is missing players
-    const margin = Math.max(-EM_GAME_CAP, Math.min(EM_GAME_CAP, (100 * (a.pts - b.pts)) / poss));
-    const edge = neutral.has(pairKey(a.date, a.team, b.team)) ? 0 : a.home ? EM_HOME_EDGE : -EM_HOME_EDGE;
-    games.push({ a: a.team, b: b.team, margin, edge });
+    const neutralFloor = neutral.has(pairKey(a.date, a.team, b.team)) || (!a.home && !b.home);
+    const [home, away, ih, iw] = b.home && !a.home ? [b, a, ib, ia] : [a, b, ia, ib];
+    const orebPct = (mine: TeamGame, theirs: TeamGame) => mine.oreb / Math.max(mine.oreb + theirs.dreb, 1);
+    raw.push({
+      id: a.game,
+      day: easternDay(a.date),
+      home: ih,
+      away: iw,
+      site: neutralFloor ? 0 : 1,
+      margin: (100 * (home.pts - away.pts)) / poss,
+      tov: (100 * (away.tov - home.tov)) / poss,
+      reb: orebPct(home, away) - orebPct(away, home),
+      ft: home.fta / Math.max(home.fga, 1) - away.fta / Math.max(away.fga, 1),
+    });
+    out.opponents[ia].push(ib);
+    out.opponents[ib].push(ia);
   }
+  const sizes = raw.map((g) => Math.abs(g.margin)).sort((x, y) => x - y);
+  out.cap = sizes.length ? sizes[Math.min(sizes.length - 1, Math.floor(MARGIN_PERCENTILE * sizes.length))] : 0;
+  out.games = raw.map((g) => ({ ...g, margin: Math.max(-out.cap, Math.min(out.cap, g.margin)) }));
 
+  // The roster as it is actually being used.
+  const height = new Map<number, number>();
+  for (const t of rosters) for (const p of t.players) if (p.height) height.set(p.id, p.height);
+  const before = new Map<number, number>();
+  const lastTeam = new Map<number, { team: number; minutes: number }>();
+  for (const p of [...lastSeason, ...seasonBefore]) {
+    if (p.minutes > 0) before.set(p.athleteId, (before.get(p.athleteId) ?? 0) + p.minutes);
+  }
+  for (const p of lastSeason) {
+    if (p.minutes > (lastTeam.get(p.athleteId)?.minutes ?? 0)) lastTeam.set(p.athleteId, { team: p.teamId, minutes: p.minutes });
+  }
+  let measured = 0;
+  let played = 0;
+  for (const id of teamIds) {
+    const m = minutes.get(id);
+    if (!m) continue;
+    let total = 0;
+    let exp = 0;
+    let back = 0;
+    let tall = 0;
+    let tallMin = 0;
+    for (const [player, min] of m) {
+      total += min;
+      exp += min * (before.get(player) ?? 0);
+      if (lastTeam.get(player)?.team === id) back += min;
+      const h = height.get(player);
+      if (h) {
+        tall += min * h;
+        tallMin += min;
+      }
+    }
+    if (!total) continue;
+    measured += tallMin;
+    played += total;
+    out.roster.set(id, {
+      experience: exp / total,
+      // Too few listed heights says more about the roster file than the team.
+      height: tallMin >= 0.6 * total ? tall / tallMin : null,
+      continuity: back / total,
+    });
+  }
+  console.log(
+    `  Season so far: ${out.games.length} games between rated teams (margins capped at ${out.cap.toFixed(1)} per 100); ` +
+      `heights known for ${played ? Math.round((100 * measured) / played) : 0}% of minutes.`,
+  );
+  return out;
+}
+
+/**
+ * The rating method this model replaced, run on a set of games: every
+ * game is evidence about both teams, and the preseason rating counts as
+ * PRIOR_GAMES more. Used only to compare the two on held-out games.
+ */
+function previousMethod(games: ModelGame[], prior: number[]) {
   let rating = [...prior];
-  const of = (id: number) => {
-    const i = index.get(id);
-    return i === undefined ? nonD1 : rating[i];
-  };
   for (let round = 0; round < 50; round++) {
     const total = prior.map((p) => PRIOR_GAMES * p);
-    const count = Array<number>(n).fill(PRIOR_GAMES);
+    const count = prior.map(() => PRIOR_GAMES);
     for (const g of games) {
-      const ia = index.get(g.a);
-      const ib = index.get(g.b);
-      if (ia !== undefined) {
-        total[ia] += g.margin + of(g.b) - g.edge;
-        count[ia]++;
-      }
-      if (ib !== undefined) {
-        total[ib] += -g.margin + of(g.a) + g.edge;
-        count[ib]++;
-      }
+      const edge = EM_HOME_EDGE * g.site;
+      total[g.home] += g.margin + rating[g.away] - edge;
+      count[g.home]++;
+      total[g.away] += -g.margin + rating[g.home] + edge;
+      count[g.away]++;
     }
     rating = total.map((t, i) => t / count[i]);
   }
+  return rating;
+}
 
-  for (const g of games) {
-    for (const [me, them] of [[g.a, g.b], [g.b, g.a]]) {
-      const i = index.get(me);
-      if (i === undefined) continue;
-      out.games[i]++;
-      out.sos[i] += of(them);
-    }
+// ── Shot quality (lib/shot-quality.ts) ────────────────────────────────
+
+/**
+ * Each team's shot-quality ratings. The export writes them on every site
+ * build (data/<season>/quality.json); without one, or with --quality,
+ * this reads the season's shots and works them out itself, and keeps the
+ * result in the cache for the runs in between. With neither, the shot
+ * factors sit at average and say nothing.
+ */
+async function shotQuality(d1: Set<number>) {
+  let file: QualityFile | null = null;
+  if (process.argv.includes("--quality")) {
+    const shots = await fetchSeasonShots(db, SEASON_TO);
+    file = buildQuality(shots, { season: SEASON_TO, d1, players: new Map() }).file;
+    mkdirSync(CACHE, { recursive: true });
+    writeFileSync(QUALITY_FILES[1], JSON.stringify({ ...file, players: [] }));
+    console.log(`  Shot quality: rebuilt from ${file.shots} shots.`);
+  } else {
+    const found = QUALITY_FILES.filter((f) => existsSync(f))
+      .map((f) => JSON.parse(readFileSync(f, "utf8")) as QualityFile)
+      // A file from before per-game shots were kept can't be used as of a date.
+      .filter((f) => f.games?.length)
+      .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt))[0];
+    file = found ?? null;
+    if (file) console.log(`  Shot quality: ratings from ${file.generatedAt.slice(0, 16)} (${file.shots} shots).`);
+    else console.warn("  No shot-quality ratings found; run with --quality. Shot factors left at average.");
   }
-  out.sos = out.sos.map((t, i) => (out.games[i] ? t / out.games[i] : 0));
-  out.score = rating.map((r) => r / scale + avg);
-  console.log(`  Power rating: ${games.length} games from box scores.`);
-  return out;
+  if (!file) return null;
+  return {
+    teams: new Map(file.teams.map((t) => [t.team_id, t])),
+    games: file.games,
+    generatedAt: file.generatedAt,
+  };
 }
 
 /** Same game, either way round, by its Eastern date. */
@@ -1392,7 +1832,11 @@ async function selectAll<T>(
   for (let from = 0; ; from += 1000) {
     let q = db.from(table).select(columns);
     for (const [col, v] of Object.entries(eq)) q = q.eq(col, v);
-    const { data, error } = await q.order(orderBy).range(from, from + 999);
+    // Several columns, comma-separated, when one alone isn't unique:
+    // rows that tie can otherwise shuffle between pages and be read
+    // twice or not at all.
+    for (const col of orderBy.split(",")) q = q.order(col.trim());
+    const { data, error } = await q.range(from, from + 999);
     if (error) throw new Error(`${table}: ${error.message}`);
     const rows = (data ?? []) as T[];
     out.push(...rows);

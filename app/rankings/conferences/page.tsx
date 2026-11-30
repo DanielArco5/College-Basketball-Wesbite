@@ -8,8 +8,6 @@ export const metadata = {
   description: "Every Division I conference, team by team: standings once league play starts, our rating until then.",
 };
 
-export const revalidate = 300;
-
 export default async function ConferencesPage() {
   const { formula } = await getRanking();
   const { anyStarted } = conferenceTables(formula);

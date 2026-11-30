@@ -1,10 +1,11 @@
 import bundled from "./formula-2027.json";
-import { createServerClient } from "./supabase-server";
+import { LIVE_SEASON, getRatings, getTeams, type Override } from "./static-data";
 
 /**
  * The Top 25 as the site shows it: the formula's newest daily snapshot,
  * with any teams you placed by hand (top25_overrides) moved into their
- * spots. Server-only; it uses the secret key.
+ * spots. Both come from the export (data/<season>/ratings.json), read at
+ * build time; nothing here touches the database.
  */
 
 /** A last or next game on a row; the last one has its result. */
@@ -45,33 +46,23 @@ export type Ranking = {
   rows: RankedRow[];
 };
 
-export type Override = { school: string; rank: number; note: string | null; created_at?: string };
+export type { Override };
 
 export async function getRanking(): Promise<Ranking> {
-  const db = createServerClient();
-
-  // Either table missing, or a failed read, falls back quietly: the
-  // bundled file and no hand edits. The page should never go down over it.
-  const [snap, pins] = await Promise.all([
-    db
-      .from("formula_snapshots")
-      .select("data")
-      .eq("season", bundled.season)
-      .order("generated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle<{ data: Formula }>(),
-    db
-      .from("top25_overrides")
-      .select("school, rank, note, created_at")
-      .eq("is_active", true),
-  ]);
-
-  const formula = snap.data?.data ?? bundled;
-  const overrides = (pins.data ?? []) as Override[];
+  // No export yet, or one from before a snapshot was published, falls
+  // back quietly: the bundled file and no hand edits.
+  const exported = getRatings(LIVE_SEASON);
+  // Whichever is newer: the snapshot the export read from the database,
+  // or the copy `npm run rank` last wrote into this repo (a local run
+  // with --no-publish updates only that one).
+  const fromExport = exported?.formula as Formula | undefined;
+  const formula =
+    fromExport && fromExport.generated_at >= bundled.generated_at ? fromExport : (bundled as Formula);
+  const overrides = exported?.overrides ?? [];
 
   const known = new Set(formula.rows.map((r) => key(r.school)));
   const missing = overrides.filter((o) => o.rank > 0 && !known.has(key(o.school)));
-  const stubs = missing.length ? await stubRows(db, missing.map((o) => o.school)) : new Map();
+  const stubs = missing.length ? stubRows(missing.map((o) => o.school)) : new Map();
 
   return { formula, rows: applyOverrides(formula, overrides, stubs) };
 }
@@ -133,18 +124,17 @@ export function applyOverrides(
 }
 
 /** A pinned team the formula ranked below its output: name and link only. */
-async function stubRows(db: ReturnType<typeof createServerClient>, schools: string[]) {
+function stubRows(schools: string[]) {
   // Matched loosely, like the pins themselves, so "uconn" still finds UConn.
   const wanted = new Set(schools.map((s) => s.trim().toLowerCase()));
-  const { data } = await db.from("teams").select("id, school, conference").eq("is_d1", true);
   const out = new Map<string, RankedRow>();
-  for (const t of data ?? []) {
+  for (const t of getTeams(LIVE_SEASON)) {
     if (!wanted.has(t.school.trim().toLowerCase())) continue;
     out.set(t.school.trim().toLowerCase(), {
       ...(bundled.rows[0] as FormulaRow),
       team_id: t.id,
       school: t.school,
-      conference: t.conference,
+      conference: t.conference ?? "Independent",
       identity: null,
       incomplete: false,
       transfers_in: [],

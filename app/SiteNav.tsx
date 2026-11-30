@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/Link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 
@@ -12,9 +12,17 @@ import Logo from "./Logo";
  */
 const LINKS = [
   { href: "/", label: "Home", season: null, ready: true },
-  { href: "/shot-chart", label: "Shot charts", season: "2025-26 to 2026-27", ready: true },
+  {
+    href: "/shot-chart",
+    label: "Shot charts",
+    season: "2025-26 to 2026-27",
+    ready: true,
+    // A player's or team's chart is part of this section too.
+    also: ["/player", "/team", "/shots"],
+  },
+  { href: "/shot-quality", label: "Shot quality", season: "2025-26 to 2026-27", ready: true },
   { href: "/rankings", label: "Top 25", season: "2026-27", ready: true },
-];
+] as { href: string; label: string; season: string | null; ready: boolean; also?: string[] }[];
 
 export default function SiteNav() {
   const path = usePathname();
@@ -27,7 +35,7 @@ export default function SiteNav() {
 
       <ul>
         {LINKS.filter((l) => l.href !== "/").map((l) => {
-          const active = path === l.href || path.startsWith(`${l.href}/`);
+          const active = [l.href, ...(l.also ?? [])].some((h) => path === h || path.startsWith(`${h}/`));
 
           if (!l.ready) {
             return (

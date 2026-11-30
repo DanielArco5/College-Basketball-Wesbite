@@ -1,4 +1,3 @@
-import { getWire } from "@/lib/wire";
 import LiveWire from "./LiveWire";
 import SiteNav from "./SiteNav";
 import "./site-chrome.css";
@@ -22,15 +21,11 @@ try {
  * makes the shot charts, the ratings and the home page read as one site
  * rather than three tools sharing a palette.
  */
-export default async function SiteChrome() {
-  // Scores, top scorers and injuries first, then the rest of the news.
-  // Every part fails soft: a missing source just leaves its items out.
-  const entries = await getWire();
-
+export default function SiteChrome() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: WIRE_PREF }} />
-      <LiveWire entries={entries} />
+      <LiveWire />
       <SiteNav />
     </>
   );

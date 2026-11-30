@@ -19,6 +19,26 @@ GitHub's scheduled runs often start late, sometimes by hours.
 A red ✗ there means a run failed; click it to see why. The site keeps
 showing the last good data in the meantime.
 
+## Rebuild the static site
+
+The site is plain files in `out/`, built from a snapshot of the database.
+Nothing on it changes until it's rebuilt and uploaded again:
+
+```
+cd ~/Documents/cbb-website
+EXPORT_SEASON=2027 npm run export-data   # this season: ~3 minutes
+npm run build                            # ~15 minutes, writes out/
+```
+
+Last season (`EXPORT_SEASON=2026`, ~10 minutes) only needs exporting
+again if the export script itself changed. Stop `npm run dev` before
+building.
+
+The shot quality ratings (/shot-quality) need nothing extra: the export
+refits the model on every shot and re-rates every team and player each
+time it runs. The math is in `lib/shot-quality.ts` and explained on the
+site at /shot-quality/method.
+
 ## Change the Top 25 by hand
 
 Supabase → **Table Editor** → `top25_overrides` → **Insert row**:
@@ -62,7 +82,7 @@ One-time setup, about ten minutes:
 Until the secrets exist, the job skips posting and nothing breaks.
 
 See a post before it goes out; this sends nothing and saves the image
-to `out/tweets/`:
+to `tweet-previews/`:
 
 ```
 npm run tweet -- shooters                    # yesterday

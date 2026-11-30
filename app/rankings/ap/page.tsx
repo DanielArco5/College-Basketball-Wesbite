@@ -8,8 +8,6 @@ export const metadata = {
   description: "The Associated Press Top 25, this season's latest poll and past final polls.",
 };
 
-export const revalidate = 300;
-
 export default async function ApPage() {
   const ranking = await getRanking();
   return (

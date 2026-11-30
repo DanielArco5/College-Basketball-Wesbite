@@ -1,10 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { LIVE_SEASON } from "@/lib/seasons";
 
+/** score and scorer come from the scoreboard (lib/scoreboard.ts). */
 export type WireEntry = {
   id: number | string;
-  /** score, live and scorer come from the scoreboard (lib/scoreboard.ts). */
   kind: "transfer" | "commitment" | "injury" | "note" | "score" | "live" | "scorer";
   headline: string;
   url: string | null;
@@ -58,6 +59,12 @@ function subscribeWire(onChange: () => void) {
  * plus our own notes; scripts/fetch-news.ts), styled like
  * a market tape: symbol, direction arrow, headline, date.
  *
+ * The entries aren't in the page. The ticker sits above every one of
+ * several thousand pages, and thirty headlines written into each made up
+ * most of the site's size. They're one static file, written by
+ * scripts/export-data.ts and fetched here once the page has loaded, which
+ * also means new headlines only need that file replaced, not a rebuild.
+ *
  * Two things a ticker has to get right or it becomes an irritant:
  *
  * Motion. It's the whole point of the format and also the thing that
@@ -70,7 +77,26 @@ function subscribeWire(onChange: () => void) {
  * leaves a thin bar rather than vanishing, so it can always be found
  * again.
  */
-export default function LiveWire({ entries }: { entries: WireEntry[] }) {
+export default function LiveWire() {
+  // null while loading; empty if there's nothing to show or it won't load.
+  const [loaded, setLoaded] = useState<WireEntry[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/data/${LIVE_SEASON}/wire.json`)
+      .then((r) => (r.ok ? (r.json() as Promise<WireEntry[]>) : []))
+      .then((d) => {
+        if (!cancelled) setLoaded(d);
+      })
+      .catch(() => {
+        if (!cancelled) setLoaded([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const entries = loaded ?? [];
   const reduced = useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia(REDUCED_MOTION).matches,
@@ -97,7 +123,9 @@ export default function LiveWire({ entries }: { entries: WireEntry[] }) {
     }
   }
 
-  if (entries.length === 0) return null;
+  // The bar holds its place while the headlines load, so the page under
+  // it doesn't jump; it goes away only once there's known to be nothing.
+  if (loaded && loaded.length === 0) return null;
 
   // Two copies so the scroll wraps without a visible jump. With reduced
   // motion there's no animation, so one is enough.
@@ -169,7 +197,7 @@ export default function LiveWire({ entries }: { entries: WireEntry[] }) {
         onClick={toggle}
         aria-expanded={open}
       >
-        {open ? "Hide" : `Show ${entries.length}`}
+        {open ? "Hide" : loaded ? `Show ${entries.length}` : "Show"}
       </button>
     </aside>
   );

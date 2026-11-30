@@ -11,20 +11,18 @@ import {
 } from "@/lib/court";
 import { CourtLines, SURFACE } from "./ShotChart";
 
-export type GameShot = {
+/** One shot: where it was taken and whether it went in. */
+export type Dot = {
   id: number;
-  /** Null for a shot without a location; those aren't drawn. */
-  x: number | null;
-  y: number | null;
+  x: number;
+  y: number;
   made: boolean;
-  score_value: number | null;
-  play_type: string | null;
-  player_name: string | null;
-  period: number | null;
-  clock: string | null;
-  assisted: boolean | null;
-  dist_ft: number | null;
-  zone: Zone | null;
+  /** 2 or 3, from which side of the arc the shot was taken. */
+  value: number;
+  dist_ft: number;
+  zone: Zone;
+  /** Expected points before it left the hand (lib/shot-quality.ts). */
+  worth: number | null;
 };
 
 /** Court lines on the plain surface: light enough to read, not to compete. */
@@ -35,42 +33,17 @@ const PICK_PX = 18;
 /** Below this chart width the tooltip moves under the chart. */
 const NARROW_PX = 520;
 
-const SHOT_NAMES: Record<string, string> = {
-  JumpShot: "jumper",
-  LayUpShot: "layup",
-  DunkShot: "dunk",
-  TipShot: "tip-in",
-};
-
-function when(period: number | null, clock: string | null) {
-  const half =
-    period === 1
-      ? "1st half"
-      : period === 2
-        ? "2nd half"
-        : period
-          ? `OT${period > 3 ? period - 2 : ""}`
-          : "";
-  return [half, clock].filter(Boolean).join(", ");
-}
-
 /** Where a dot goes: past the drawn half court, it sits at the top edge. */
-function place(s: GameShot) {
-  const { sx, sy } = toSvg(s.x ?? 0, s.y ?? 0);
+function place(s: Dot) {
+  const { sx, sy } = toSvg(s.x, s.y);
   return { sx: Math.min(Math.max(sx, 6), VIEW_W - 6), sy: Math.max(sy, 6) };
 }
 
 /**
- * One game's shots, each where it was taken: filled for a make, an X for a
- * miss. Hover (or tap) a shot for who, when and what.
+ * Every shot, each where it was taken: filled for a make, an X for a
+ * miss. Hover (or tap) a shot for its distance and zone.
  */
-export default function GameChart({
-  shots: all,
-  showShooter,
-}: {
-  shots: GameShot[];
-  showShooter: boolean;
-}) {
+export default function ShotDots({ shots: all }: { shots: Dot[] }) {
   const [hover, setHover] = useState<{
     i: number;
     x: number;
@@ -143,7 +116,7 @@ export default function GameChart({
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           className="court"
           role="img"
-          aria-label={`Shot chart for one game: ${shots.filter((s) => s.made).length} makes and ${
+          aria-label={`Every shot, where it was taken: ${shots.filter((s) => s.made).length} makes and ${
             shots.filter((s) => !s.made).length
           } misses. Hover a shot for details.`}
           onPointerMove={track}
@@ -214,31 +187,14 @@ export default function GameChart({
                   }
             }
           >
-            {showShooter && shot.player_name && (
-              <strong>{shot.player_name}</strong>
-            )}
             <span className={shot.made ? "zone-tip-good" : "zone-tip-bad"}>
-              {shot.made ? "Made" : "Missed"}{" "}
-              {shot.score_value === 3 ? "3-pointer" : "2-pointer"}
-              {shot.play_type && SHOT_NAMES[shot.play_type]
-                ? `, ${SHOT_NAMES[shot.play_type]}`
-                : ""}
+              {shot.made ? "Made" : "Missed"} {shot.value === 3 ? "3-pointer" : "2-pointer"}
             </span>
             <span className="zone-tip-dim">
-              {[
-                shot.dist_ft !== null ? `${Math.round(shot.dist_ft)} ft` : null,
-                shot.zone ? ZONE_LABELS[shot.zone] : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {Math.round(shot.dist_ft)} ft · {ZONE_LABELS[shot.zone]}
             </span>
-            {when(shot.period, shot.clock) && (
-              <span className="zone-tip-dim">
-                {when(shot.period, shot.clock)}
-              </span>
-            )}
-            {shot.made && shot.assisted && (
-              <span className="zone-tip-dim">Assisted</span>
+            {shot.worth !== null && (
+              <span className="zone-tip-dim">Worth {shot.worth.toFixed(2)} expected points</span>
             )}
           </div>
         )}

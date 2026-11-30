@@ -6,13 +6,9 @@ import "./rankings.css";
 export const metadata = {
   title: "2026-27 Top 25",
   description:
-    "Our 2026-27 Top 25: a box-score formula blended with the KenPom, " +
-    "Torvik and ESPN preseason rankings, then rated on every game's box score.",
+    "Our 2026-27 Top 25: one model of every Division I team, with weights fitted to " +
+    "real games for experience, size, shot quality, turnovers, rebounding and more.",
 };
-
-// Rebuilt at most every five minutes: picks up the hourly re-rank, hand
-// picks from top25_overrides, and new Live Wire items in the ticker.
-export const revalidate = 300;
 
 export default async function RankingsPage() {
   const ranking = await getRanking();
@@ -21,13 +17,14 @@ export default async function RankingsPage() {
   return (
     <main className="rank">
       <RankHeader live={live} active="top25" title="Top 25">
-        A power rating built the way KenPom and Torvik build theirs: points per
-        100 possessions, adjusted for who a team played. It starts from our
-        preseason projection (rosters, recruits, competition, blended with
-        KenPom, Torvik and ESPN)
+        A power rating in points per 100 possessions, adjusted for who a team
+        played. It weighs what was known before the season (rosters,
+        experience, size, recruits, last year) against what the games show
+        (shot quality, turnovers, rebounding, scoring margin), with each
+        weight fitted to predict real games
         {live
-          ? " and moves with every game's box score, a little at a time, so one night can't swing it."
-          : ", and moves with every game's box score once the season starts."}
+          ? ". Then the record counts: who a team has beaten, and who it has lost to, moves it up or down."
+          : " once the season starts."}
       </RankHeader>
 
       <FormulaRanking ranking={ranking} />

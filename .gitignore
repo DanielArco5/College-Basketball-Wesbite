@@ -46,3 +46,7 @@ next-env.d.ts
 # Written by scripts/export-data.ts, regenerated before every build
 /data/
 /public/data/
+
+# Tweet previews from `npm run tweet` without --post. Not in out/: the
+# static build clears that folder.
+/tweet-previews/

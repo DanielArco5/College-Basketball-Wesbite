@@ -412,7 +412,8 @@ body:has(.wrap) {
   letter-spacing: 0.02em;
 }
 
-.side-toggle a {
+.side-toggle a,
+.side-toggle button {
   color: var(--ink-dim);
   text-decoration: none;
   padding-bottom: 0.3rem;
@@ -420,16 +421,29 @@ body:has(.wrap) {
   transition: color 120ms ease;
 }
 
-.side-toggle a:hover {
+/* Zones / every shot: buttons, since they switch the view in place. */
+.side-toggle button {
+  background: none;
+  border-width: 0 0 2px;
+  padding-inline: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.side-toggle a:hover,
+.side-toggle button:hover {
   color: var(--ink);
 }
 
-.side-toggle a.on {
+.side-toggle a.on,
+.side-toggle button.on {
   color: var(--ink);
   border-bottom-color: var(--accent);
 }
 
-.side-toggle a:focus-visible {
+.side-toggle a:focus-visible,
+.side-toggle button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 2px;
@@ -479,7 +493,7 @@ body:has(.wrap) {
   font-family: var(--display);
 }
 
-.season-toggle a,
+.season-toggle button,
 .season-toggle .is-pending {
   display: inline-flex;
   align-items: baseline;
@@ -488,18 +502,21 @@ body:has(.wrap) {
   border: 1px solid var(--rule);
   border-radius: 999px;
   color: var(--ink-dim);
-  text-decoration: none;
+  background: none;
+  font-family: inherit;
   font-size: 0.95rem;
 }
 
-.season-toggle a:hover { color: var(--ink); }
+.season-toggle button { cursor: pointer; }
 
-.season-toggle a.on {
+.season-toggle button:hover { color: var(--ink); }
+
+.season-toggle button.on {
   color: var(--ink);
   border-color: var(--accent);
 }
 
-.season-toggle a:focus-visible {
+.season-toggle button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -880,3 +897,46 @@ body:has(.wrap) {
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
+
+/* Shot-quality rating, under the stats (app/charts/QualityStrip.tsx). */
+.quality-strip { margin-top: 1.5rem; }
+.mix-note a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+}
+.mix-note a:hover { border-bottom-color: var(--accent); }
+.quality-note { margin-bottom: 1.75rem; }
+
+/* Game by game: the date opens that game's chart. */
+.game-log-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid var(--rule);
+}
+.game-log-open:hover { border-bottom-color: var(--accent); }
+.game-log-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.game-log tr.is-open td { background: var(--panel); }
+.game-log td a { color: inherit; text-decoration: none; border-bottom: 1px solid #3A3028; }
+
+/* Which game is open, above its chart. */
+.game-open {
+  margin: 1.5rem 0 0;
+  font-size: 0.95rem;
+  color: var(--ink-dim);
+}
+.game-open strong { color: var(--ink); font-weight: 500; }
+.game-open button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid var(--rule);
+}
+.game-open button:hover { border-bottom-color: var(--accent); }

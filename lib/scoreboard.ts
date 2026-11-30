@@ -1,14 +1,16 @@
-import { unstable_cache } from "next/cache";
-import type { WireEntry } from "@/app/LiveWire";
+import type { WireEntry } from "./static-data";
 
 /**
  * The day's biggest games and best scoring nights, for the ticker.
  *
  * Read straight from ESPN's public scoreboard (the JSON espn.com's own
- * scoreboard page loads): no key, nothing stored, and no calls against
- * the CBBD budget. Scores are live during games and cached for two
- * minutes, so a busy Saturday costs ESPN a request every two minutes at
- * most, not one per visitor.
+ * scoreboard page loads): no key and no calls against the CBBD budget.
+ * scripts/export-data.ts calls this once per export and saves the result
+ * with the rest of the wire, so the site itself never asks ESPN.
+ *
+ * The site is rebuilt from that export, not on each visit, so only
+ * finished games are kept: a score frozen mid-game would still read as
+ * live hours later.
  *
  * If ESPN is down or changes shape, this returns nothing and the ticker
  * carries on with news alone.
@@ -50,7 +52,7 @@ export type Game = {
 
 export async function getScoreboardWire(): Promise<WireEntry[]> {
   const [now, before] = await Promise.all([games(easternDay(0)), games(easternDay(-1))]);
-  return buildWire(now, before);
+  return buildWire(now.filter((g) => g.state !== "in"), before);
 }
 
 /** Today's and yesterday's games -> ticker items. Separate so it can be tested. */
@@ -125,24 +127,19 @@ function importance(g: Game) {
   return score;
 }
 
-/** One day's games, trimmed to what the ticker needs, cached two minutes. */
-const games = unstable_cache(
-  async (day: string): Promise<Game[]> => {
-    try {
-      const res = await fetch(`${SCOREBOARD}?dates=${day.replace(/-/g, "")}&groups=50&limit=400`, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!res.ok) return [];
-      const body = (await res.json()) as { events?: EspnEvent[] };
-      return (body.events ?? []).flatMap(toGame);
-    } catch {
-      return [];
-    }
-  },
-  ["espn-scoreboard"],
-  { revalidate: 120 },
-);
+/** One day's games, trimmed to what the ticker needs. */
+async function games(day: string): Promise<Game[]> {
+  try {
+    const res = await fetch(`${SCOREBOARD}?dates=${day.replace(/-/g, "")}&groups=50&limit=400`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { events?: EspnEvent[] };
+    return (body.events ?? []).flatMap(toGame);
+  } catch {
+    return [];
+  }
+}
 
 // ── ESPN payload (only the fields used) ─────────────────────────────────
 

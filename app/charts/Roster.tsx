@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/app/Link";
 import { useState } from "react";
 
 export type RosterPlayer = {
