@@ -6,6 +6,13 @@
   //   npm run build && npx wrangler deploy
   "name": "cbb-website",
   "compatibility_date": "2025-01-01",
+  // The site's own address, with and without www. The domain has to be
+  // on this Cloudflare account; Cloudflare then sets up DNS and the
+  // certificate itself.
+  "routes": [
+    { "pattern": "collegebasketballtalk.com", "custom_domain": true },
+    { "pattern": "www.collegebasketballtalk.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./out",
     // Unknown paths get out/404.html with a 404 status.
