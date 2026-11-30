@@ -94,6 +94,14 @@ export default async function HomeView({ tab }: { tab: TabKey }) {
           <Link href="/rankings" className="home-action is-primary">
             See the Top 25
           </Link>
+          <a
+            href="https://x.com/Cbbtalkdotcom"
+            className="home-action"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Follow @Cbbtalkdotcom on X
+          </a>
         </p>
         {counts && (
           <p className="home-counts">
