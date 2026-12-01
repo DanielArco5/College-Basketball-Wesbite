@@ -21,6 +21,16 @@ showing the last good data in the meantime.
 
 ## Rebuild the static site
 
+**It rebuilds itself once a night** (`.github/workflows/site.yml`, about
+4:30 a.m. Eastern): export, build, deploy to Cloudflare. It needs two
+repository secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+To do it now from this Mac instead, one command (about 25 minutes):
+
+```
+caffeinate -is npm run site
+```
+
+
 The site is plain files in `out/`, built from a snapshot of the database.
 Nothing on it changes until it's rebuilt and uploaded again:
 

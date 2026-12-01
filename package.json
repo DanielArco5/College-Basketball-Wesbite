@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && tsx scripts/trim-export.ts",
+    "site": "npm run results -- --no-save && npm run ncaa-stats && EXPORT_SEASON=2027 npm run export-data && npm run rank -- --no-publish && npm run build && wrangler deploy",
     "start": "next start",
     "lint": "eslint",
     "ingest": "tsx --env-file=.env.local scripts/ingest-shots.ts",
