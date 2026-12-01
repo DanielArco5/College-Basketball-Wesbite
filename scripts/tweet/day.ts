@@ -58,18 +58,35 @@ export async function loadDay(db: SupabaseClient, season: number, day: string): 
   return { day, gameIds, teams, shots: gameIds.length ? await dayShots(db, gameIds) : [] };
 }
 
+/** Several days at once, `from` to `to` inclusive (Eastern days), for the weekly post. */
+export async function loadRange(db: SupabaseClient, season: number, from: string, to: string): Promise<Day> {
+  const teams = await loadTeams(db);
+  const gameIds: number[] = [];
+  for (let d = from; d <= to; d = nextDay(d)) gameIds.push(...(await gamesOn(db, season, d)));
+  const shots: DayShot[] = [];
+  // In batches: a week is several hundred games, too many ids for one request.
+  for (let i = 0; i < gameIds.length; i += 100) shots.push(...(await dayShots(db, gameIds.slice(i, i + 100))));
+  return { day: to, gameIds, teams, shots };
+}
+
+function nextDay(day: string) {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
 /** Both teams Division I: a big night against a lower division isn't the same feat. */
 export function d1Game(day: Day, l: { teamId: number; opponentId: number | null }) {
   return !!day.teams.get(l.teamId)?.isD1 && l.opponentId != null && !!day.teams.get(l.opponentId)?.isD1;
 }
 
-/** Shooting lines for the day, one per player-game or per team-game. */
-export function lines(day: Day, by: "player" | "team"): Line[] {
+/** Shooting lines, one per player-game or team-game; with `perGame` off, one per player or team over the whole period (Division I games only). */
+export function lines(day: Day, by: "player" | "team", perGame = true): Line[] {
   const out = new Map<string, Line>();
   for (const s of day.shots) {
     const id = by === "player" ? s.playerId : s.teamId;
     if (id == null) continue;
-    const key = `${id}:${s.gameId}`;
+    // Over several days a line is everything he shot, whatever the game.
+    if (!perGame && !d1Game(day, s)) continue;
+    const key = perGame ? `${id}:${s.gameId}` : String(id);
     const l =
       out.get(key) ??
       ({
@@ -108,8 +125,10 @@ export function lineText(l: Line) {
 }
 
 /** The shots behind one line, for its chart. */
-export function shotsOf(day: Day, l: Line, by: "player" | "team") {
-  return day.shots.filter((s) => s.gameId === l.gameId && (by === "player" ? s.playerId : s.teamId) === l.id);
+export function shotsOf(day: Day, l: Line, by: "player" | "team", perGame = true) {
+  return day.shots.filter(
+    (s) => (by === "player" ? s.playerId : s.teamId) === l.id && (perGame ? s.gameId === l.gameId : d1Game(day, s)),
+  );
 }
 
 // ── Data ───────────────────────────────────────────────────────────────
@@ -198,7 +217,13 @@ async function loadTeams(db: SupabaseClient) {
 export type ListRow = { name: string; where: string; color: string | null | undefined; line: Line };
 
 /** Two columns, hottest and coldest, five rows each. */
-export function listCard(o: { title: string; subtitle: string; footer: string; hot: ListRow[]; cold: ListRow[] }) {
+export function listCard(o: {
+  title: string;
+  subtitle: string;
+  footer: string;
+  hot: ListRow[];
+  cold: ListRow[];
+}) {
   const colW = (W - 56 * 2 - 32) / 2;
   const top = 138;
   const rowH = 84;

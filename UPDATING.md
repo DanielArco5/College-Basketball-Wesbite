@@ -98,6 +98,8 @@ to `tweet-previews/`:
 npm run tweet -- shooters                    # yesterday's hot and cold players
 npm run tweet -- teams                       # yesterday's hot and cold teams
 npm run tweet -- shooters --date 2026-11-14
+npm run tweet -- week                        # shooter of the week (posts itself on Mondays)
+npm run tweet -- movers                      # biggest movers in the rankings (Mondays)
 npm run tweet -- chart --team "Alabama"      # a team's season chart, by hand only
 ```
 
@@ -130,6 +132,35 @@ are estimated as 0.44 of attempts, and the pages say so.
 Importing shots by hand: `npm run ingest -- --resume` catches the
 current season up to today. `--from`/`--to` (without `--resume`) redo
 specific days.
+
+## Write an article (Editorial)
+
+Each article is one text file in `content/editorial/`. The file's name
+is its address: `duke-preview.md` appears at `/editorial/duke-preview/`.
+Start it with this header, then write below it:
+
+```
+---
+title: The headline
+date: 2026-12-08
+author: Daniel
+summary: One or two sentences shown on the list page.
+---
+
+First paragraph.
+
+## A subheading
+
+More text. **Bold**, *italic*, [a link](https://example.com).
+```
+
+- The easy way to add one: on github.com open `content/editorial`,
+  **Add file → Create new file**, name it, paste, **Commit changes**.
+- Add `draft: true` to the header to keep a piece off the site.
+- Pictures go in `public/articles/` and are written
+  `![caption](/articles/picture.png)`.
+- It shows up the next time the site is rebuilt (nightly, or
+  `npm run site`). To remove an article, delete its file.
 
 ## Change code or design
 

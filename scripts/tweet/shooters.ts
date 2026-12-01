@@ -19,6 +19,7 @@ import {
   lines,
   listCard,
   loadDay,
+  loadRange,
   longDate,
   shotsOf,
   weekday,
@@ -47,6 +48,81 @@ export async function shootersPost(db: SupabaseClient, season: number, day: stri
 /** The teams post for `day`. */
 export async function teamsPost(db: SupabaseClient, season: number, day: string) {
   return build(await loadDay(db, season, day), "team");
+}
+
+/** Fewest field goal attempts over a week to make the weekly list, and fewest games. */
+export const MIN_WEEK_SHOTS = 30;
+const MIN_WEEK_GAMES = 2;
+
+const shortDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/**
+ * The shooter of the week: everyone's field goals in Division I games
+ * from `from` to `to`, hottest and coldest five, and the hottest one's
+ * shot chart for the week.
+ */
+export async function weekPost(db: SupabaseClient, season: number, from: string, to: string): Promise<DayPost | { skip: string }> {
+  const week = await loadRange(db, season, from, to);
+  if (!week.gameIds.length) return { skip: `no games with shots from ${from} to ${to}` };
+  const games = new Map<number, Set<number>>();
+  for (const s of week.shots) {
+    if (s.playerId == null) continue;
+    let mine = games.get(s.playerId);
+    if (!mine) games.set(s.playerId, (mine = new Set()));
+    mine.add(s.gameId);
+  }
+  const all = lines(week, "player", false).filter(
+    (l) => l.fga >= MIN_WEEK_SHOTS && (games.get(l.id)?.size ?? 0) >= MIN_WEEK_GAMES && week.teams.get(l.teamId)?.isD1,
+  );
+  if (all.length < 2 * LIST) return { skip: `only ${all.length} D1 players took ${MIN_WEEK_SHOTS}+ shots that week` };
+
+  const hot = hottest(all);
+  const cold = coldest(all);
+  const span = `${shortDay(from)} to ${shortDay(to)}`;
+  const short = (id: number) => week.teams.get(id)?.short ?? "";
+  const played = (l: Line) => `${games.get(l.id)?.size ?? 0} games`;
+  const row = (l: Line) => ({
+    name: l.name,
+    where: `${short(l.teamId)}  ·  ${played(l)}`,
+    color: week.teams.get(l.teamId)?.color,
+    line: l,
+  });
+  const best = hot[0];
+  return {
+    text: [
+      `Hottest shooter of the week in D1: ${best.name} (${short(best.teamId)})`,
+      "",
+      `🔥 ${lineText(best)} over ${played(best)}, ${pct(best.efg)} effective FG%`,
+      "",
+      `${span}, min. ${MIN_WEEK_SHOTS} shots. His shot chart for the week attached.`,
+      "",
+      SITE_URL,
+    ].join("\n"),
+    svgs: [
+      listCard({
+        title: "Shooters of the week",
+        subtitle: `${span}  ·  ${week.gameIds.length} games  ·  minimum ${MIN_WEEK_SHOTS} shots`,
+        footer: "eFG% counts a made three as 1.5 makes. Field goals only, games between Division I teams.",
+        hot: hot.map(row),
+        cold: cold.map(row),
+      }),
+      gameChartCard({
+        tag: "HOTTEST SHOOTER OF THE WEEK",
+        accent: HOT,
+        title: best.name,
+        subtitle: [short(best.teamId), span, played(best)].join("  ·  "),
+        teamColor: week.teams.get(best.teamId)?.color,
+        line: best,
+        shots: shotsOf(week, best, "player", false),
+      }),
+    ],
+    summary: [
+      `${from} to ${to}: ${week.gameIds.length} games, ${all.length} players with ${MIN_WEEK_SHOTS}+ shots`,
+      ...hot.map((l, i) => `  hot ${i + 1}  ${pct(l.efg).padStart(6)}  ${l.name} (${short(l.teamId)}): ${lineText(l)}, ${played(l)}`),
+      ...cold.map((l, i) => `  cold ${i + 1} ${pct(l.efg).padStart(6)}  ${l.name} (${short(l.teamId)}): ${lineText(l)}, ${played(l)}`),
+    ].join("\n"),
+  };
 }
 
 function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {

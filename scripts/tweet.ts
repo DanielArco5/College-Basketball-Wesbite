@@ -4,6 +4,9 @@
  *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
  *   npm run tweet -- teams                    # ... and hot and cold shooting teams
  *   npm run tweet -- shooters --date 2026-11-14
+ *   npm run tweet -- week                     # shooter of the week: the 7 days through yesterday
+ *   npm run tweet -- week --date 2026-11-29   # ... through that day
+ *   npm run tweet -- movers                   # biggest movers in our rankings over the week
  *   npm run tweet -- chart --team "Alabama"   # a team's season shot chart (by hand only)
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
@@ -18,8 +21,11 @@
  * each once the day's full import (scripts/due.ts) is done:
  *   shooters  from 6 a.m. Eastern
  *   teams     from noon Eastern
+ * and once a week, from Monday:
+ *   week      from 10 a.m. Eastern: the shooter of the week, Monday to Sunday
+ *   movers    from 2 p.m. Eastern: the rankings' biggest risers and fallers
  * What's been posted is remembered in ingest_checkpoints (jobs
- * tweet:shooters and tweet:teams). Read-only otherwise, and no
+ * tweet:shooters, tweet:teams, tweet:week and tweet:movers). Read-only otherwise, and no
  * CollegeBasketballData calls.
  */
 
@@ -28,7 +34,8 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { toPng } from "./tweet/render";
 import { easternDay } from "./tweet/day";
-import { shootersPost, teamsPost } from "./tweet/shooters";
+import { moversPost } from "./tweet/movers";
+import { shootersPost, teamsPost, weekPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
 import { postWithImages, xCredentials, xLength } from "./tweet/x";
 
@@ -46,10 +53,12 @@ const POST = flag("--post");
 async function main() {
   const kind = args[0];
   if (kind === "shooters" || kind === "teams") await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
+  else if (kind === "week") await weekly("week", option("--date") ?? easternDay(daysAgo(1)), false);
+  else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "auto") await auto();
   else {
-    console.error("Usage: npm run tweet -- shooters|teams|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
+    console.error("Usage: npm run tweet -- shooters|teams|week|movers|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
     process.exit(1);
   }
 }
@@ -92,6 +101,25 @@ async function auto() {
     });
   }
 
+  // Once a week, from Monday: the shooter of the week (the seven days
+  // through Sunday) mid-morning, the rankings' biggest movers mid-afternoon.
+  // A Monday that's missed is made up on the next run, any day.
+  const monday = lastMonday();
+  for (const [kind, from] of [["week", 10], ["movers", 14]] as const) {
+    await attempt(kind, async () => {
+      const posted = await checkpoint(`tweet:${kind}`);
+      if (posted && posted >= monday) return console.log(`${kind}: this week's already posted.`);
+      if (easternDay(new Date()) === monday && hour < from) {
+        return console.log(`${kind}: waiting until ${from > 12 ? `${from - 12} p.m.` : `${from} a.m.`} Eastern.`);
+      }
+      if (kind === "week" && (await checkpoint("daily:morning")) !== easternDay(new Date())) {
+        return console.log("week: last night's games aren't all imported yet; next run.");
+      }
+      // The week is the seven days before its Monday.
+      await weekly(kind, kind === "week" ? addDays(monday, -1) : easternDay(new Date()), true, monday);
+    });
+  }
+
   if (failed) process.exit(1);
 }
 
@@ -106,6 +134,19 @@ async function daily(kind: "shooters" | "teams", day: string, record: boolean) {
   console.log(post.summary);
   const sent = await send(`${kind}-${day}`, post.text, post.svgs);
   if (sent && record) await setCheckpoint(`tweet:${kind}`, day);
+}
+
+/** `day` is the last day of the week for the shooters, the day of the ranking for the movers. */
+async function weekly(kind: "week" | "movers", day: string, record: boolean, monday = "") {
+  const post = kind === "week" ? await weekPost(db, SEASON, addDays(day, -6), day) : await moversPost(db, SEASON, day);
+  if ("skip" in post) {
+    console.log(`${kind}: nothing to post, ${post.skip}.`);
+    if (record && POST) await setCheckpoint(`tweet:${kind}`, monday);
+    return;
+  }
+  console.log(post.summary);
+  const sent = await send(`${kind}-${day}`, post.text, post.svgs);
+  if (sent && record) await setCheckpoint(`tweet:${kind}`, monday);
 }
 
 /** A team's season shot chart. By hand only; the scheduled job doesn't post it. */
@@ -175,6 +216,17 @@ async function setCheckpoint(job: string, cursor: string) {
 
 function daysAgo(n: number) {
   return new Date(Date.now() - n * 86_400_000);
+}
+
+function addDays(day: string, n: number) {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The most recent Monday, today included, as an Eastern date. */
+function lastMonday() {
+  const today = easternDay(new Date());
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay(); // 0 Sunday
+  return addDays(today, -((weekday + 6) % 7));
 }
 
 function env(name: string) {
