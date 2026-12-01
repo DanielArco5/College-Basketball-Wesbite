@@ -363,17 +363,25 @@ async function upsertChunked(
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const season = Number(args.season ?? new Date().getFullYear());
+  // A season is named for the year it ends: from August on, that's next
+  // year. (Defaulting to the calendar year sent a November run to the
+  // season that had finished in April.)
+  const now = new Date();
+  const season = Number(args.season ?? now.getFullYear() + (now.getMonth() >= 7 ? 1 : 0));
   const untrackedOnly = args.untracked === true;
   const job = `${untrackedOnly ? "untracked" : "shots"}:${season}`;
 
   let dates: string[];
+  let bookmark: string | null = null;
 
   if (args.date) {
     dates = [args.date];
   } else {
     let from = args.from ?? `${season - 1}-11-01`;
-    const to = args.to ?? `${season}-04-10`;
+    // Never past today: a day that hasn't happened is a wasted API call.
+    const today = new Date().toISOString().slice(0, 10);
+    const seasonEnd = `${season}-04-10`;
+    const to = args.to ?? (today < seasonEnd ? today : seasonEnd);
 
     if (args.resume) {
       // A failed read must stop the run. It used to be ignored, which
@@ -383,11 +391,18 @@ async function main() {
       const { data, error } = await db.from("ingest_checkpoints").select("cursor").eq("job", job).maybeSingle();
       if (error) throw new Error(`Couldn't read the ${job} bookmark (${error.message}); not starting over.`);
       if (data?.cursor) {
-        from = nextDay(data.cursor);
+        bookmark = data.cursor;
+        // An explicit --from wins when it's later than the bookmark.
+        from = args.from && args.from > nextDay(data.cursor) ? args.from : nextDay(data.cursor);
         console.log(`Resuming from ${from}`);
       }
     }
     dates = dateRange(from, to);
+  }
+  if (!bookmark) {
+    const { data, error } = await db.from("ingest_checkpoints").select("cursor").eq("job", job).maybeSingle();
+    if (error) throw new Error(`Couldn't read the ${job} bookmark (${error.message}).`);
+    bookmark = data?.cursor ?? null;
   }
 
   console.log(`Ingesting ${dates.length} date(s) for season ${season}\n`);
@@ -397,7 +412,12 @@ async function main() {
     try {
       const { shots } = await ingestDate(d, season, untrackedOnly, args["no-archive"] !== true);
       totalShots += shots;
-      await db.from("ingest_checkpoints").upsert({ job, cursor: d, updated_at: new Date().toISOString() });
+      // The bookmark only ever moves forward: re-importing a few past
+      // days must not make the next --resume walk them all again.
+      if (!bookmark || d > bookmark) {
+        bookmark = d;
+        await db.from("ingest_checkpoints").upsert({ job, cursor: d, updated_at: new Date().toISOString() });
+      }
     } catch (err) {
       // Stop rather than silently skipping days — a gap in the backfill
       // corrupts the D1 baseline you're about to compute from it.
