@@ -66,7 +66,7 @@ export type PlayType = (typeof PLAY_TYPES)[number];
 
 export const PLAY_LABEL: Record<PlayType, string> = {
   putback: "Putback",
-  quick: "Quick shot (transition)",
+  quick: "Quick shot",
   set: "Everything else",
 };
 

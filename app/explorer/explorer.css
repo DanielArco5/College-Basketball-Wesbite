@@ -156,13 +156,91 @@
 .ex-button:hover { border-color: var(--accent-warm); }
 .ex-button:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 2px; }
 
-.ex-table .ex-summary td {
+/* The players listed, taken together: above the table, and it follows every filter. */
+.ex-sum {
+  margin: 1.25rem 0 0;
+  border: 1px solid #3A3028;
+  border-top: 3px solid var(--accent-warm);
   background: var(--panel);
-  border-top: 2px solid var(--accent-warm);
-  border-bottom: 2px solid #3A3028;
-  font-weight: 600;
 }
-.ex-table .ratings-sub { display: block; }
+.ex-sum-head {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid #3A3028;
+  color: var(--ink-dim);
+  font-size: 0.92rem;
+}
+.ex-sum-head strong { color: var(--ink); font-weight: 600; }
+.ex-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 1px;
+  margin: 0;
+  background: #3A3028;
+}
+.ex-sum-grid div { padding: 0.55rem 0.9rem 0.65rem; background: var(--panel); }
+.ex-sum-grid dt {
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+.ex-sum-grid dd {
+  margin: 0.1rem 0 0;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* A ruled grid: every cell boxed, rows striped, the header and the names held in place. */
+.ex-table {
+  margin-top: 1rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #3A3028;
+  font-variant-numeric: tabular-nums;
+}
+.ex-table th,
+.ex-table td {
+  padding: 0.45rem 0.7rem;
+  border-right: 1px solid #2E2620;
+  border-bottom: 1px solid #2E2620;
+  white-space: nowrap;
+}
+.ex-table th:last-child,
+.ex-table td:last-child { border-right: 0; }
+.ex-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #2A211A;
+  border-bottom: 2px solid #3A3028;
+}
+.ex-table tbody tr:nth-child(even) td { background: #1E1915; }
+.ex-table tbody tr:hover td { background: #2A211A; }
+.ex-table td.is-sorted { color: var(--ink); font-weight: 600; }
+.ex-table td:nth-child(2),
+.ex-table thead tr:last-child th:nth-child(2) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--background, #191512);
+  border-right: 2px solid #3A3028;
+}
+.ex-table thead tr:last-child th:nth-child(2) { z-index: 3; background: #2A211A; }
+.ex-table tbody tr:nth-child(even) td:nth-child(2) { background: #1E1915; }
+.ex-table .ex-groups th {
+  text-align: center;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  border-left: 2px solid #3A3028;
+}
+.ex-table .ex-first { border-left: 2px solid #3A3028; }
 .ex-more { margin: 1rem 0 0; color: var(--ink-dim); font-size: 0.9rem; }
 
 @media (max-width: 36rem) {

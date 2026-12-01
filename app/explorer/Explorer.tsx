@@ -96,7 +96,20 @@ function toHash(v: View, newest: number) {
   return p.toString();
 }
 
-type Column = { key: string; label: string; title: string; metric: Metric; type: ShotType | null };
+type Column = {
+  key: string;
+  label: string;
+  title: string;
+  metric: Metric;
+  type: ShotType | null;
+  /** Wide view: the shot type this column sits under. */
+  group?: string;
+  /** Shown as makes and misses, "12–8"; still sorted by its metric (attempts). */
+  split?: boolean;
+};
+
+/** What the box above the table shows for the players listed, taken together. */
+const SUMMARY = ["att", "made", "miss", "pct", "pps", "share", "ppp", "torate"];
 
 export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
   const newest = seasons[0].season;
@@ -157,28 +170,30 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
     const plain = (m: Metric): Column => ({ key: m.key, label: m.label, title: m.title, metric: m, type: null });
     const rest = METRICS.filter((m) => !m.byType).map(plain);
     if (!view.wide) return [...METRICS.filter((m) => m.byType).map(plain), ...rest];
-    const pct = metric("pct")!;
+    const [att, pct] = [metric("att")!, metric("pct")!];
     return [
-      ...SHOT_TYPES.map((t) => ({
-        key: `pct:${t.key}`,
-        label: `${t.short} %`,
-        title: `${t.label}: makes over attempts. The small number is attempts`,
-        metric: pct,
-        type: t,
-      })),
+      ...SHOT_TYPES.flatMap((t): Column[] => [
+        { key: `mm:${t.key}`, label: "Made–Miss", title: `${t.label}: makes and misses. Sorts by attempts`, metric: att, type: t, group: t.short, split: true },
+        { key: `pct:${t.key}`, label: "%", title: `${t.label}: makes over attempts`, metric: pct, type: t, group: t.short },
+      ]),
       ...rest,
     ];
   }, [view.wide]);
 
   const shown = useMemo(() => {
-    const q = view.q.trim().toLowerCase();
+    const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
     const text = TEXT_FIELDS.map((f) => [f, new Set(view.text[f.key] ?? [])] as const).filter(([, s]) => s.size);
     const ranges = Object.entries(view.range)
       .map(([k, [lo, hi]]) => [metric(k), lo === "" ? null : Number(lo), hi === "" ? null : Number(hi)] as const)
       .filter(([m, lo, hi]) => m && (lo !== null || hi !== null));
     const rows = players.filter((p) => {
       if (type.att(p) < min) return false;
-      if (q && !p.name.toLowerCase().includes(q)) return false;
+      // Every word has to turn up somewhere: his name, team, conference or position.
+      if (words.length) {
+        const hay = `${p.name} ${p.team} ${p.conf} ${p.pos}`.toLowerCase();
+        // A single letter is a position (G, F, C); anything longer can sit anywhere.
+        if (!words.every((w) => (w.length === 1 ? p.pos.toLowerCase().startsWith(w) : hay.includes(w)))) return false;
+      }
       for (const [f, wanted] of text) if (!wanted.has(f.get(p))) return false;
       for (const [m, lo, hi] of ranges) {
         const v = valueOf(m!, p, type);
@@ -219,9 +234,16 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
     set({ range });
   };
 
-  const made = shown.reduce((n, p) => n + type.made(p), 0);
-  const att = shown.reduce((n, p) => n + type.att(p), 0);
   const filtered = TEXT_FIELDS.flatMap((f) => view.text[f.key] ?? []);
+  const who = [...filtered, view.q.trim() ? `\u201c${view.q.trim()}\u201d` : ""].filter(Boolean).join(", ") || "Everyone";
+  // Wide view: a row of shot type names over the pairs of columns.
+  const groups: { label: string; span: number }[] = [];
+  for (const c of columns) {
+    const label = c.group ?? "";
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.span += 1;
+    else groups.push({ label, span: 1 });
+  }
 
   return (
     <>
@@ -244,7 +266,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
         )}
         <label>
           <span>Shot type</span>
-          <select value={type.key} onChange={(e) => set({ zone: e.target.value, min: null })}>
+          <select value={type.key} onChange={(e) => set({ zone: e.target.value, min: null, sort: view.wide ? `mm:${e.target.value}` : "att", dir: "desc" })}>
             {SHOT_TYPES.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.label}
@@ -288,14 +310,14 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
           >
             {columns.map((c) => (
               <option key={c.key} value={c.key}>
-                {c.key === "att" ? "Attempts" : c.key === "pct" ? `Make % (${type.short})` : c.label}
+                {c.group ? `${c.group}: ${c.split ? "attempts" : "make %"}` : c.key === "att" ? "Attempts" : c.key === "pct" ? `Make % (${type.short})` : c.label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span>Player</span>
-          <input type="search" value={view.q} placeholder="Search players" onChange={(e) => set({ q: e.target.value })} />
+          <span>Search</span>
+          <input type="search" value={view.q} placeholder="Player, team, conference, position" onChange={(e) => set({ q: e.target.value })} />
         </label>
         <label>
           <span>Add a number filter</span>
@@ -346,17 +368,13 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
             "No player matches these filters."
           ) : (
             <>
-              <strong>
-                {att ? ((100 * made) / att).toFixed(1) : "–"}% on {type.label.toLowerCase()}
-              </strong>{" "}
-              for {filtered.length ? filtered.join(", ") : "everyone shown"}: {made.toLocaleString("en-US")} of{" "}
-              {att.toLocaleString("en-US")}, {shown.length.toLocaleString("en-US")} player{shown.length === 1 ? "" : "s"} with at
-              least {min} attempt{min === 1 ? "" : "s"}.
+              {shown.length.toLocaleString("en-US")} player{shown.length === 1 ? "" : "s"} with at least {min}{" "}
+              attempt{min === 1 ? "" : "s"}, most attempts first unless you sort by something else.
             </>
           )}
         </p>
         <label className="ex-check">
-          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, sort: e.target.checked ? `pct:${type.key}` : "att" })} />
+          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, sort: e.target.checked ? `mm:${type.key}` : "att", dir: "desc" })} />
           Every shot type side by side
         </label>
         <button
@@ -377,9 +395,42 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
       </div>
 
       {shown.length > 0 && (
+        <section className="ex-sum" aria-live="polite" aria-label="The players listed, taken together">
+          <p className="ex-sum-head">
+            <strong>{who}</strong> · {type.label} · {shown.length.toLocaleString("en-US")} player
+            {shown.length === 1 ? "" : "s"}, taken together
+          </p>
+          <dl className="ex-sum-grid">
+            {SUMMARY.map((key) => {
+              const m = metric(key)!;
+              return (
+                <div key={key} title={m.title}>
+                  <dt>{key === "att" ? "Attempts" : key === "pct" ? "Make %" : m.label}</dt>
+                  <dd>
+                    {format(m, groupValue(m, shown, type))}
+                    {m.scale === 100 && groupValue(m, shown, type) !== null ? "%" : ""}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
+
+      {shown.length > 0 && (
         <div className="ratings-scroll">
           <table className="ratings rank-top sq-table ex-table">
             <thead>
+              {view.wide && (
+                <tr className="ex-groups">
+                  <th colSpan={2} />
+                  {groups.map((g, i) => (
+                    <th key={i} scope="colgroup" colSpan={g.span} className={g.label ? "ex-group" : undefined}>
+                      {g.label || "Season"}
+                    </th>
+                  ))}
+                </tr>
+              )}
               <tr>
                 <th scope="col" className="num">#</th>
                 <th scope="col">Player</th>
@@ -387,7 +438,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
                   <th
                     key={c.key}
                     scope="col"
-                    className={`num${view.sort === c.key ? " is-sorted" : ""}`}
+                    className={`num${view.sort === c.key ? " is-sorted" : ""}${c.split ? " ex-first" : ""}`}
                     title={c.title}
                     aria-sort={view.sort === c.key ? (view.dir === "desc" ? "descending" : "ascending") : undefined}
                   >
@@ -400,18 +451,6 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
               </tr>
             </thead>
             <tbody>
-              <tr className="ex-summary">
-                <td />
-                <td>
-                  {filtered.length ? filtered.join(", ") : "Everyone shown"}
-                  <span className="ratings-team-conf">{shown.length.toLocaleString("en-US")} players, taken together</span>
-                </td>
-                {columns.map((c) => (
-                  <td key={c.key} className="num">
-                    {format(c.metric, groupValue(c.metric, shown, c.type ?? type))}
-                  </td>
-                ))}
-              </tr>
               {shown.slice(0, limit).map((p, i) => (
                 <tr key={p.id}>
                   <td className="num ratings-rk">{i + 1}</td>
@@ -423,9 +462,12 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
                     </span>
                   </td>
                   {columns.map((c) => (
-                    <td key={c.key} className="num">
-                      {format(c.metric, valueOf(c.metric, p, c.type ?? type))}
-                      {c.type && <span className="ratings-sub">{c.type.att(p)}</span>}
+                    <td key={c.key} className={`num${c.split ? " ex-first" : ""}${view.sort === c.key ? " is-sorted" : ""}`}>
+                      {c.split
+                        ? c.type!.att(p)
+                          ? `${c.type!.made(p)}–${c.type!.att(p) - c.type!.made(p)}`
+                          : "–"
+                        : format(c.metric, valueOf(c.metric, p, c.type ?? type))}
                     </td>
                   ))}
                 </tr>

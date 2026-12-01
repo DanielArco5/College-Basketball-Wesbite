@@ -117,7 +117,7 @@ export const SHOT_TYPES: ShotType[] = [
   zoneType("w3r", "Wing three, right", "Right wing", 3, [6], 10),
   zoneType("top3", "Top-of-the-key three", "Top", 3, [7], 10),
   { key: "putback", label: "Putbacks", short: "Putback", att: (p) => p.putback[0], made: (p) => p.putback[1], points: (p) => p.putback[2], min: 10 },
-  { key: "quick", label: "Quick shots (transition)", short: "Quick", att: (p) => p.quick[0], made: (p) => p.quick[1], points: (p) => p.quick[2], min: 10 },
+  { key: "quick", label: "Quick shots", short: "Quick", att: (p) => p.quick[0], made: (p) => p.quick[1], points: (p) => p.quick[2], min: 10 },
 ];
 
 export const shotType = (key: string) => SHOT_TYPES.find((t) => t.key === key) ?? SHOT_TYPES[0];
@@ -159,6 +159,7 @@ export type Metric = {
 export const METRICS: Metric[] = [
   { key: "att", label: "Att", title: "Attempts of the shot type picked", num: (p, t) => t.att(p), places: 0, byType: true, total: true },
   { key: "made", label: "Made", title: "Makes of the shot type picked", num: (p, t) => t.made(p), places: 0, byType: true, total: true },
+  { key: "miss", label: "Missed", title: "Misses of the shot type picked", num: (p, t) => t.att(p) - t.made(p), places: 0, byType: true, total: true },
   { key: "pct", label: "%", title: "Makes over attempts", num: (p, t) => t.made(p), den: (p, t) => t.att(p), scale: 100, places: 1, byType: true },
   { key: "pps", label: "Pts/shot", title: "Points per shot of this type. For free throws, points per attempt", num: (p, t) => t.points(p), den: (p, t) => t.att(p), places: 2, byType: true },
   { key: "share", label: "Share", title: "This shot type as a share of his field goal attempts (of FGA plus FTA for free throws)", num: (p, t) => t.att(p), den: (p, t) => (t.key === "ft" ? p.fga + p.fta : p.fga), scale: 100, places: 1, byType: true },
@@ -172,7 +173,6 @@ export const METRICS: Metric[] = [
   { key: "ppg", label: "PPG", title: "Points per game", num: (p) => p.points, den: (p) => p.games, places: 1 },
   { key: "mpg", label: "MPG", title: "Minutes per game", num: (p) => p.minutes, den: (p) => p.games, places: 1 },
   { key: "gp", label: "GP", title: "Games played", num: (p) => p.games, places: 0 },
-  { key: "height", label: "Ht", title: "Height in inches, where the roster lists one", num: (p) => p.height, places: 0 },
 ];
 
 export const metric = (key: string) => METRICS.find((m) => m.key === key);
@@ -180,7 +180,7 @@ export const metric = (key: string) => METRICS.find((m) => m.key === key);
 /** A metric's value for one player; null when it has nothing to divide by. */
 export function valueOf(m: Metric, p: Player, t: ShotType): number | null {
   const n = m.num(p, t);
-  if (!m.den) return m.key === "height" && !n ? null : n;
+  if (!m.den) return n;
   const d = m.den(p, t);
   return d > 0 ? (n / d) * (m.scale ?? 1) : null;
 }
