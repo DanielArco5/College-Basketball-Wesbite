@@ -4,7 +4,7 @@
  *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
  *   npm run tweet -- teams                    # ... and hot and cold shooting teams
  *   npm run tweet -- shooters --date 2026-11-14
- *   npm run tweet -- week                     # shooter of the week: the 7 days through yesterday
+ *   npm run tweet -- week                     # shooter of the week: the last full Monday to Sunday
  *   npm run tweet -- week --date 2026-11-29   # ... through that day
  *   npm run tweet -- movers                   # biggest movers in our rankings over the week
  *   npm run tweet -- chart --team "Alabama"   # a team's season shot chart (by hand only)
@@ -53,7 +53,13 @@ const POST = flag("--post");
 async function main() {
   const kind = args[0];
   if (kind === "shooters" || kind === "teams") await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
-  else if (kind === "week") await weekly("week", option("--date") ?? easternDay(daysAgo(1)), false);
+  else if (kind === "week") {
+    // By hand: the last full Monday-to-Sunday week, and with --post it
+    // counts as this week's, so the scheduled job doesn't send it again.
+    const sunday = addDays(lastMonday(), -1);
+    const end = option("--date") ?? sunday;
+    await weekly("week", end, end === sunday, lastMonday());
+  }
   else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "auto") await auto();
@@ -94,7 +100,7 @@ async function auto() {
       // The once-a-day work (scripts/due.ts) re-imports yesterday after the
       // late games (West Coast, Hawai'i) are over. Before it, the list
       // could be missing a third of the night.
-      if ((await checkpoint("daily:morning")) !== easternDay(new Date())) {
+      if (!(await nightImported(hour, from + 4))) {
         return console.log(`${kind}: last night's games aren't all imported yet; next run.`);
       }
       await daily(kind, day, true);
@@ -112,7 +118,8 @@ async function auto() {
       if (easternDay(new Date()) === monday && hour < from) {
         return console.log(`${kind}: waiting until ${from > 12 ? `${from - 12} p.m.` : `${from} a.m.`} Eastern.`);
       }
-      if (kind === "week" && (await checkpoint("daily:morning")) !== easternDay(new Date())) {
+      // Only on the Monday itself can Sunday's late games still be missing.
+      if (kind === "week" && easternDay(new Date()) === monday && !(await nightImported(hour, from + 2))) {
         return console.log("week: last night's games aren't all imported yet; next run.");
       }
       // The week is the seven days before its Monday.
@@ -121,6 +128,19 @@ async function auto() {
   }
 
   if (failed) process.exit(1);
+}
+
+/**
+ * Whether last night's games are all in. The daily job marks its
+ * once-a-day import done (scripts/due.ts), and that's the sure sign. But
+ * that mark depends on three steps all succeeding, and a post shouldn't
+ * be lost to one of them: from `giveUp` o'clock Eastern, it's enough
+ * that the shot import has reached yesterday.
+ */
+async function nightImported(hour: number, giveUp: number) {
+  if ((await checkpoint("daily:morning")) === easternDay(new Date())) return true;
+  const reached = await checkpoint(`shots:${SEASON}`);
+  return hour >= giveUp && !!reached && reached >= easternDay(daysAgo(1));
 }
 
 async function daily(kind: "shooters" | "teams", day: string, record: boolean) {
