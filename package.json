@@ -11,6 +11,7 @@
     "enrich-teams": "tsx --env-file=.env.local scripts/enrich-teams.ts",
     "ncaa-stats": "tsx --env-file=.env.local scripts/ncaa-stats.ts",
     "rank": "tsx --env-file=.env.local scripts/project-2027.ts",
+    "backfill-free-throws": "tsx --env-file=.env.local scripts/backfill-free-throws.ts",
     "update-shots": "tsx --env-file=.env.local scripts/update-shots.ts",
     "fetch-news": "tsx --env-file=.env.local scripts/fetch-news.ts",
     "player-stats": "tsx --env-file=.env.local scripts/player-stats.ts",

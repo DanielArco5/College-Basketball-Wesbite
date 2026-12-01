@@ -30,6 +30,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { freeThrowRows, type FtPlay } from "./free-throws";
 
 const CBBD_BASE = "https://api.collegebasketballdata.com";
 const API_KEY = requireEnv("CBBD_API_KEY");
@@ -124,6 +125,9 @@ type Play = {
     location?: { x?: number; y?: number };
   };
 };
+
+/** First season whose free throws are kept. */
+const FREE_THROWS_FROM = 2027;
 
 async function cbbd<T>(path: string, params: Record<string, string>): Promise<T> {
   const url = `${CBBD_BASE}${path}?${new URLSearchParams(params)}`;
@@ -321,9 +325,29 @@ async function ingestDate(dateISO: string, season: number, untrackedOnly = false
   await upsertChunked("games", [...games.values()], "id", insertOnly);
   await upsertChunked("shot_events", shots, "source_play_id");
 
+  // Free throws go to a table of their own (supabase/free-throws.sql),
+  // 2026-27 onward. Until that table exists the import carries on
+  // without them; scripts/backfill-free-throws.ts fills them in later.
+  let freeThrows = 0;
+  if (!untrackedOnly) {
+    const rows = freeThrowRows(plays as FtPlay[]).filter((r) => r.season >= FREE_THROWS_FROM);
+    if (rows.length) {
+      try {
+        const shooters = new Map<number, Record<string, unknown>>();
+        for (const r of rows) if (r.player_id != null) shooters.set(r.player_id, { id: r.player_id, name: r.player_name ?? "Unknown" });
+        await upsertChunked("players", [...shooters.values()], "id", true);
+        await upsertChunked("free_throw_events", rows, "source_play_id");
+        freeThrows = rows.length;
+      } catch (err) {
+        console.warn(`  free throws not saved (${String(err instanceof Error ? err.message : err).slice(0, 140)})`);
+      }
+    }
+  }
+
   console.log(
     `${dateISO}: ${shots.length} shots across ${games.size} games` +
       (untracked ? ` (${untracked} untracked)` : "") +
+      (freeThrows ? `, ${freeThrows} free throws` : "") +
       (dropped ? ` (${dropped} dropped, not a field goal)` : "")
   );
 
@@ -348,6 +372,8 @@ async function upsertChunked(
         break;
       }
       lastErr = error;
+      // A table that isn't there won't appear on a retry.
+      if ((error as { code?: string }).code === "PGRST205" || (error as { code?: string }).code === "42P01") break;
       // Cloudflare edge blips in front of Supabase surface as non-JSON 5xx
       // bodies (521/522), not Postgres errors — those are worth a retry.
       console.warn(`  upsert ${table} attempt ${attempt + 1} failed, retrying: ${String(error.message).slice(0, 120)}`);
