@@ -36,7 +36,11 @@ type Mover = { school: string; color: string | null; record: string; from: numbe
 export type MoversPost = { text: string; svgs: string[]; summary: string };
 
 /** The post for the week ending `day` (YYYY-MM-DD), or why there isn't one. */
-export async function moversPost(db: SupabaseClient, season: number, day: string): Promise<MoversPost | { skip: string }> {
+export async function moversPost(
+  db: SupabaseClient,
+  season: number,
+  day: string,
+): Promise<MoversPost | { skip: string; later?: boolean }> {
   const weekAgo = addDays(day, -7);
   const earliest = weekAgo > METHOD_SINCE ? weekAgo : METHOD_SINCE;
   const now = await snapshot(db, season, (q) => q.lte("day", day).order("day", { ascending: false }));
@@ -45,7 +49,11 @@ export async function moversPost(db: SupabaseClient, season: number, day: string
   if (!now?.data.rows?.length || !then?.data.rows?.length) return { skip: "no rankings to compare" };
   const days = Math.round((Date.parse(now.day) - Date.parse(then.day)) / 86_400_000);
   if (days < MIN_DAYS) {
-    return { skip: `the rankings to compare are only ${days} day${days === 1 ? "" : "s"} apart (${then.day} and ${now.day})` };
+    // Not a week without a post: one that isn't ready yet. Try again tomorrow.
+    return {
+      skip: `the rankings to compare are only ${days} day${days === 1 ? "" : "s"} apart (${then.day} and ${now.day})`,
+      later: true,
+    };
   }
 
   const before = new Map(then.data.rows.map((r) => [r.team_id, r.rk]));

@@ -161,7 +161,8 @@ async function weekly(kind: "week" | "movers", day: string, record: boolean, mon
   const post = kind === "week" ? await weekPost(db, SEASON, addDays(day, -6), day) : await moversPost(db, SEASON, day);
   if ("skip" in post) {
     console.log(`${kind}: nothing to post, ${post.skip}.`);
-    if (record && POST) await setCheckpoint(`tweet:${kind}`, monday);
+    // Settled for the week, unless it only needs more days to pass.
+    if (record && POST && !("later" in post && post.later)) await setCheckpoint(`tweet:${kind}`, monday);
     return;
   }
   console.log(post.summary);
