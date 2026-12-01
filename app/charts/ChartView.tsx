@@ -17,7 +17,7 @@ import {
 import Efficiency, { type EffView } from "./Efficiency";
 import EntityPicker from "./EntityPicker";
 import GameLog, { versus, type GameRow } from "./GameLog";
-import PlayerStats, { type BoxRow } from "./PlayerStats";
+import Sliders, { type SliderSet } from "./Sliders";
 import QualityStrip, { type QualityLine } from "./QualityStrip";
 import Roster, { type RosterSeason } from "./Roster";
 import ShotChart, { ZoneLegend, type ZoneStat } from "./ShotChart";
@@ -37,8 +37,8 @@ export type SeasonData = {
   /** Under the name: the team on a player's page, the conference on a team's. */
   sub: { label: string; href: string } | null;
   accent: string;
-  /** Box-score rows; players only. */
-  box: BoxRow[];
+  /** Percentile bars against Division I; null with nothing to rank. */
+  sliders: SliderSet | null;
   /** Shot-quality rating for this season; null without enough shots. */
   quality: QualityLine | null;
   /** Free throws and points per possession; null without box scores. */
@@ -289,12 +289,6 @@ export default function ChartView({
         )}
       </header>
 
-      {mode === "player" && <PlayerStats rows={cur.box} seasonLabel={cur.label} />}
-
-      {cur.quality && <QualityStrip line={cur.quality} seasonLabel={cur.label} live={cur.live} />}
-
-      {cur.eff && !game && <Efficiency eff={cur.eff} mode={mode} side={side} seasonLabel={cur.label} />}
-
       {game ? (
         <>
           <p className="game-open">
@@ -430,6 +424,13 @@ export default function ChartView({
           </section>
         </div>
       )}
+
+      {/* The numbers sit under the chart, never above it. */}
+      {cur.sliders && <Sliders set={cur.sliders} seasonLabel={cur.label} side={side} />}
+
+      {cur.quality && <QualityStrip line={cur.quality} seasonLabel={cur.label} live={cur.live} />}
+
+      {cur.eff && !game && <Efficiency eff={cur.eff} mode={mode} side={side} seasonLabel={cur.label} />}
 
       <GameLog games={cur.games} mode={mode} side={side} selected={game?.id ?? null} onPick={pickGame} />
 

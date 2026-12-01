@@ -54,9 +54,6 @@ export default function Efficiency({
 }) {
   if (!eff.possessions) return null;
   const who = mode === "player" ? "he used" : side === "defense" ? "by opponents" : "";
-  const toRate = (100 * eff.turnovers) / eff.possessions;
-  const vs = (mine: number | null, league: number | null, places: number, unit = "") =>
-    mine == null || league == null ? "" : `D1 ${league.toFixed(places)}${unit}`;
   const ended = eff.endings.filter((e) => e.count !== null).reduce((n, e) => n + (e.count ?? 0), 0);
   const shots = PLAY_TYPES.reduce((n, t) => n + eff.plays[t][0], 0);
 
@@ -68,34 +65,6 @@ export default function Efficiency({
         </strong>{" "}
         · {whole(eff.possessions)} possessions {who}
       </p>
-      <div className="box-grid">
-        <div className="box-stat">
-          <span className="box-label">{mode === "player" ? "Pts per possession used" : "Pts per possession"}</span>
-          <span className="box-value">{eff.ppp == null ? "–" : eff.ppp.toFixed(2)}</span>
-          <span className="box-sub">{vs(eff.ppp, eff.leaguePpp, 2)}</span>
-        </div>
-        <div className="box-stat">
-          <span className="box-label">FT%</span>
-          <span className="box-value">{pct(eff.ftm, eff.fta)}</span>
-          <span className="box-sub">
-            {eff.ftm}/{eff.fta}
-            {eff.leagueFtPct != null && ` · D1 ${(100 * eff.leagueFtPct).toFixed(1)}%`}
-          </span>
-        </div>
-        <div className="box-stat">
-          <span className="box-label">Turnover rate</span>
-          <span className="box-value">{toRate.toFixed(1)}%</span>
-          <span className="box-sub">of possessions{eff.leagueToRate != null && ` · D1 ${eff.leagueToRate.toFixed(1)}%`}</span>
-        </div>
-        {eff.shotMakes > 0 && (
-          <div className="box-stat">
-            <span className="box-label">Assisted</span>
-            <span className="box-value">{pct(eff.assisted, eff.shotMakes, 0)}</span>
-            <span className="box-sub">of made shots</span>
-          </div>
-        )}
-      </div>
-
       <div className="eff-tables">
         <div className="breakdown">
           <table>

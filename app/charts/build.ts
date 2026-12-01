@@ -7,7 +7,6 @@ import {
   getEfficiency,
   getLeagueTotals,
   getPlayer,
-  getPlayerBox,
   getPlayerGames,
   getPlayerQuality,
   getQuality,
@@ -33,6 +32,7 @@ import type { SeasonData } from "./ChartView";
 import type { EffView } from "./Efficiency";
 import type { GameRow } from "./GameLog";
 import type { QualityLine } from "./QualityStrip";
+import { playerSliders, teamSliders } from "./percentiles";
 import type { RosterPlayer, RosterSeason, RosterStats } from "./Roster";
 
 /**
@@ -237,7 +237,7 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       league: getLeagueTotals(s),
       sub: team ? { label: team.school, href: `/team/${team.id}#${s}` } : null,
       accent: accentFor(team),
-      box: getPlayerBox(s, id).map((row) => without(row, "player_id", "team_id")),
+      sliders: playerSliders(s, id),
       quality: playerQuality(s, id),
       eff: effView(s, getEfficiency(s)?.players[id]),
       games: gamesForPlayer(s, id),
@@ -280,7 +280,7 @@ export function teamPage(
       league: getLeagueTotals(s),
       sub: conference ? { label: conference, href: `/rankings/conferences#${slug(conference)}` } : null,
       accent: accentFor(team),
-      box: [],
+      sliders: teamSliders(s, id, side),
       quality: teamQuality(s, id, side),
       eff: effView(s, getEfficiency(s)?.teams[id]?.[side]),
       games: gamesFor(s, id, side),

@@ -279,6 +279,9 @@ export function getTeamTotals(s: Season, id: number, side: "offense" | "defense"
 
 const boxFile = (s: Season) => read<BoxSeason[]>(s, "box.json", []);
 
+/** Every box-score season row, for the Division I percentiles. */
+export const getAllBox = (s: Season) => boxFile(s);
+
 export function getPlayerBox(s: Season, id: number): BoxSeason[] {
   return indexed(`${s}/box:player`, () => groupBy(boxFile(s), (r) => r.player_id)).get(id) ?? [];
 }
