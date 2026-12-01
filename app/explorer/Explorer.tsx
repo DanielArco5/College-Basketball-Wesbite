@@ -163,6 +163,15 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
     return file.players.map((r) => decode(r, teams));
   }, [file]);
 
+  // Tendencies this season has at all: last season has no game box scores,
+  // so its rebound rates and trips to the line don't exist and aren't offered.
+  const has = useMemo(() => {
+    const out = new Set<string>();
+    for (const m of METRICS) if (m.tendency && players.some((p) => m.get!(p) !== null)) out.add(m.key);
+    return out;
+  }, [players]);
+  const offered = (m: Metric) => !m.tendency || has.has(m.key);
+
   const type = shotType(view.zone);
   const min = view.min ?? type.min;
   const set = (patch: Partial<View>) => {
@@ -175,7 +184,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
     if (view.tend) {
       return [
         ...METRICS.filter((m) => m.byType && (m.key === "att" || m.key === "pct")).map(plain),
-        ...METRICS.filter((m) => m.tendency).map((m) => ({ ...plain(m), group: "Tendencies: how often, vs D1 (percentile)" })),
+        ...METRICS.filter((m) => m.tendency && has.has(m.key)).map((m) => ({ ...plain(m), group: "Tendencies: how often, vs D1 (percentile)" })),
       ];
     }
     const rest = METRICS.filter((m) => !m.byType && !m.tendency).map(plain);
@@ -188,14 +197,14 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
       ]),
       ...rest,
     ];
-  }, [view.wide, view.tend]);
+  }, [view.wide, view.tend, has]);
 
   const shown = useMemo(() => {
     const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
     const text = TEXT_FIELDS.map((f) => [f, new Set(view.text[f.key] ?? [])] as const).filter(([, s]) => s.size);
     const ranges = Object.entries(view.range)
       .map(([k, [lo, hi]]) => [metric(k), lo === "" ? null : Number(lo), hi === "" ? null : Number(hi)] as const)
-      .filter(([m, lo, hi]) => m && (lo !== null || hi !== null));
+      .filter(([m, lo, hi]) => m && offered(m) && (lo !== null || hi !== null));
     const rows = players.filter((p) => {
       if (type.att(p) < min) return false;
       // Every word has to turn up somewhere: his name, team, conference or position.
@@ -212,15 +221,19 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
       return true;
     });
     const col = columns.find((c) => c.key === view.sort) ?? columns.find((c) => c.key === "att") ?? columns[0];
+    // Sorted by a tendency, the list is the players ranked on it: those
+    // with enough attempts for it, not everyone with a dash at the bottom.
+    const ranked = col.metric.tendency ? rows.filter((p) => col.metric.get!(p) !== null) : rows;
     const sign = view.dir === "asc" ? 1 : -1;
     const of = (p: Player) => valueOf(col.metric, p, col.type ?? type);
-    return rows.sort((a, b) => {
+    return ranked.sort((a, b) => {
       const [x, y] = [of(a), of(b)];
       // Nothing to show always sinks, whichever way the column is sorted.
       if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
       return sign * (x - y) || type.att(b) - type.att(a) || a.name.localeCompare(b.name);
     });
-  }, [players, view, type, min, columns]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [players, view, type, min, columns, has]);
 
   const options = useMemo(
     () => Object.fromEntries(TEXT_FIELDS.map((f) => [f.key, [...new Set(players.map((p) => f.get(p)))].filter(Boolean).sort()])),
@@ -339,7 +352,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
             }}
           >
             <option value="">Pick a column…</option>
-            {METRICS.filter((m) => !(m.key in view.range)).map((m) => (
+            {METRICS.filter((m) => !(m.key in view.range) && offered(m)).map((m) => (
               <option key={m.key} value={m.key}>
                 {m.byType ? `${m.label} (${type.short})` : m.tendency ? `${m.label} (percentile)` : m.label}
               </option>
@@ -352,7 +365,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
         <div className="ex-ranges">
           {Object.entries(view.range).map(([key, [lo, hi]]) => {
             const m = metric(key);
-            if (!m) return null;
+            if (!m || !offered(m)) return null;
             return (
               <span key={key} className="ex-range" title={m.title}>
                 <strong>{m.byType ? `${m.label} (${type.short})` : m.tendency ? `${m.label} percentile` : m.label}</strong>
