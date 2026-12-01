@@ -445,16 +445,16 @@ function card(team: { school: string; color: string | null }, p: Profile, d1: D1
 }
 
 // Zone boundaries in court pixels, as in app/shot-chart/ShotChart.tsx.
-const ARC_R = THREE_POINT_RADIUS_FT * PX_PER_FT;
+export const ARC_R = THREE_POINT_RADIUS_FT * PX_PER_FT;
 const RA_R = RESTRICTED_AREA_FT * PX_PER_FT;
-const CORNER_W = CORNER_3_INSET_FT * PX_PER_FT;
+export const CORNER_W = CORNER_3_INSET_FT * PX_PER_FT;
 const CORNER_TOP = toSvg(CORNER_3_BREAK_FT, 0).sy;
 const LANE_L = toSvg(0, BASKET_Y_FT - LANE_HALF_WIDTH_FT).sx;
 const LANE_R = toSvg(0, BASKET_Y_FT + LANE_HALF_WIDTH_FT).sx;
 const LANE_TOP = toSvg(LANE_DEPTH_FT, 0).sy;
 
 /** Every zone, back to front: ZoneShapes in ShotChart.tsx, as a string. */
-function zoneShapes(fill: (zone: Zone) => string) {
+export function zoneShapes(fill: (zone: Zone) => string) {
   return `
     <rect width="${VIEW_W}" height="${VIEW_H}" fill="${fill("above_break_3")}"/>
     <g clip-path="url(#between-corners)"><g clip-path="url(#inside-arc)">

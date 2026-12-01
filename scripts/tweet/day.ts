@@ -36,7 +36,14 @@ export type DayShot = {
 
 export type Team = { school: string; short: string; color: string | null; isD1: boolean };
 
-export type Day = { day: string; gameIds: number[]; shots: DayShot[]; teams: Map<number, Team> };
+export type Day = {
+  day: string;
+  gameIds: number[];
+  shots: DayShot[];
+  teams: Map<number, Team>;
+  /** Division I FG% by zone this season, for the charts' colors. */
+  d1: Map<string, number>;
+};
 
 /** A player's or a team's shooting in one game. */
 export type Line = {
@@ -54,19 +61,19 @@ export type Line = {
 };
 
 export async function loadDay(db: SupabaseClient, season: number, day: string): Promise<Day> {
-  const [gameIds, teams] = await Promise.all([gamesOn(db, season, day), loadTeams(db)]);
-  return { day, gameIds, teams, shots: gameIds.length ? await dayShots(db, gameIds) : [] };
+  const [gameIds, teams, d1] = await Promise.all([gamesOn(db, season, day), loadTeams(db), d1Zones(db, season)]);
+  return { day, gameIds, teams, d1, shots: gameIds.length ? await dayShots(db, gameIds) : [] };
 }
 
 /** Several days at once, `from` to `to` inclusive (Eastern days), for the weekly post. */
 export async function loadRange(db: SupabaseClient, season: number, from: string, to: string): Promise<Day> {
-  const teams = await loadTeams(db);
+  const [teams, d1] = await Promise.all([loadTeams(db), d1Zones(db, season)]);
   const gameIds: number[] = [];
   for (let d = from; d <= to; d = nextDay(d)) gameIds.push(...(await gamesOn(db, season, d)));
   const shots: DayShot[] = [];
   // In batches: a week is several hundred games, too many ids for one request.
   for (let i = 0; i < gameIds.length; i += 100) shots.push(...(await dayShots(db, gameIds.slice(i, i + 100))));
-  return { day: to, gameIds, teams, shots };
+  return { day: to, gameIds, teams, d1, shots };
 }
 
 function nextDay(day: string) {
@@ -192,6 +199,12 @@ async function dayShots(db: SupabaseClient, gameIds: number[]) {
     if ((data ?? []).length < 1000) break;
   }
   return out;
+}
+
+async function d1Zones(db: SupabaseClient, season: number) {
+  const { data, error } = await db.from("zone_baselines").select("zone,fg_pct").eq("season", season);
+  if (error) throw new Error(error.message);
+  return new Map<string, number>((data ?? []).map((z) => [z.zone as string, Number(z.fg_pct)]));
 }
 
 async function loadTeams(db: SupabaseClient) {

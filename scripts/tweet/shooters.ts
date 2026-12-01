@@ -115,6 +115,7 @@ export async function weekPost(db: SupabaseClient, season: number, from: string,
         teamColor: week.teams.get(best.teamId)?.color,
         line: best,
         shots: shotsOf(week, best, "player", false),
+        d1: week.d1,
       }),
     ],
     summary: [
@@ -153,6 +154,7 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
       teamColor: day.teams.get(l.teamId)?.color,
       line: l,
       shots: shotsOf(day, l, by),
+      d1: day.d1,
     });
   const noun = by === "player" ? "SHOOTER" : "SHOOTING TEAM";
 
