@@ -14,6 +14,7 @@ import {
   zoneOf,
   type Zone,
 } from "@/lib/court";
+import Efficiency, { type EffView } from "./Efficiency";
 import EntityPicker from "./EntityPicker";
 import GameLog, { versus, type GameRow } from "./GameLog";
 import PlayerStats, { type BoxRow } from "./PlayerStats";
@@ -40,6 +41,8 @@ export type SeasonData = {
   box: BoxRow[];
   /** Shot-quality rating for this season; null without enough shots. */
   quality: QualityLine | null;
+  /** Free throws and points per possession; null without box scores. */
+  eff: EffView | null;
   /** The static file of this season's shot locations, as [x, y, made, value x 100]. */
   shotsUrl: string;
   /** Set when that file holds several players' shots: this one's key in it. */
@@ -207,6 +210,19 @@ export default function ChartView({
           {cur.label}
           {cur.live ? " so far" : ""} · {attempts.toLocaleString("en-US")} field goal attempts ·{" "}
           {attempts ? ((100 * makes) / attempts).toFixed(1) : "0"}%
+          {cur.eff && cur.eff.fta > 0 && (
+            <>
+              {" "}
+              · {((100 * cur.eff.ftm) / cur.eff.fta).toFixed(1)}% on free throws
+            </>
+          )}
+          {cur.eff?.ppp != null && (
+            <>
+              {" "}
+              · {cur.eff.ppp.toFixed(2)} points per possession{" "}
+              {mode === "player" ? "used" : side === "defense" ? "allowed" : ""}
+            </>
+          )}
         </p>
         {seasons.length > 1 && (
           <nav className="season-toggle" aria-label="Season">
@@ -276,6 +292,8 @@ export default function ChartView({
       {mode === "player" && <PlayerStats rows={cur.box} seasonLabel={cur.label} />}
 
       {cur.quality && <QualityStrip line={cur.quality} seasonLabel={cur.label} live={cur.live} />}
+
+      {cur.eff && !game && <Efficiency eff={cur.eff} mode={mode} side={side} seasonLabel={cur.label} />}
 
       {game ? (
         <>
@@ -379,6 +397,25 @@ export default function ChartView({
                     </tr>
                   );
                 })}
+                {/* Free throws sit under the zones, never on the court. */}
+                {cur.eff && cur.eff.fta > 0 && (
+                  <tr className="ft-row">
+                    <td>Free throws</td>
+                    <td className="num">
+                      {cur.eff.ftm}/{cur.eff.fta}
+                    </td>
+                    {mode === "team" && <td className="num">–</td>}
+                    <td className="num">{((100 * cur.eff.ftm) / cur.eff.fta).toFixed(1)}</td>
+                    <td className="num">
+                      {cur.eff.leagueFtPct == null
+                        ? "–"
+                        : (() => {
+                            const d = Math.round(1000 * (cur.eff.ftm / cur.eff.fta - cur.eff.leagueFtPct)) / 10 || 0;
+                            return `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
+                          })()}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
 

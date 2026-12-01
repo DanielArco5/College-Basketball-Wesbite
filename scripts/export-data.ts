@@ -51,6 +51,9 @@
 
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import { existsSync, readFileSync } from "node:fs";
+import { conferenceOf } from "../lib/conferences";
+import { buildEfficiency, type EfficiencyFile } from "../lib/efficiency";
 import { getScoreboardWire } from "../lib/scoreboard";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
@@ -218,14 +221,14 @@ async function main() {
 
   const listed = await fetchAll<any>(
     "player_seasons",
-    "player_id, team_id, jersey, position, players(name)",
+    "player_id, team_id, jersey, position, height_in, players(name)",
     (q) => q.eq("season", SEASON).order("player_id")
   );
   write(
     `${OUT}/rosters.json`,
     listed
       .filter((r) => teamName.has(r.team_id))
-      .map(({ players: p, ...r }) => ({ ...r, name: p?.name ?? "Unknown" }))
+      .map(({ players: p, height_in: _height, ...r }) => ({ ...r, name: p?.name ?? "Unknown" }))
   );
   console.log(`box seasons: ${box.length}, roster rows: ${listed.length}`);
 
@@ -311,6 +314,44 @@ async function main() {
       `${quality.players.filter((p) => p.rank).length} players ranked (min ${quality.minAttempts} shots); ` +
       `tested within ${quality.checks.calibrationGap} points`
   );
+
+  // ── Efficiency: free throws, possessions, how they end ───────────
+  // Game box scores and free-throw events exist from 2026-27 on; a
+  // season without them gets season lines and estimated trips.
+  const gameStats = await fetchAll<any>(
+    "player_game_stats",
+    "game_id, player_id, team_id, opponent_id, points, fga, fgm, three_m, oreb, turnovers, fta, ftm",
+    (q) => q.eq("season", SEASON).order("game_id").order("player_id")
+  );
+  const freeThrows = await fetchAll<any>(
+    "free_throw_events",
+    "source_play_id, team_id, opponent_id, player_id, made, shot_no, trip_id, trip_kind",
+    (q) => q.eq("season", SEASON).order("source_play_id")
+  ).catch((e) => {
+    // The table is newer than the rest (supabase/free-throws.sql).
+    console.log(`  free throws: not read (${String(e.message ?? e).slice(0, 80)}); trips will be estimated`);
+    return [] as any[];
+  });
+  const eff = buildEfficiency({
+    season: SEASON,
+    d1: new Set(teamName.keys()),
+    shots: shotRows,
+    box,
+    gameStats,
+    freeThrows,
+  });
+  write(`${OUT}/eff.json`, eff);
+  console.log(
+    `efficiency: ${Object.keys(eff.teams).length} teams, ${Object.keys(eff.players).length} players; ` +
+      `league ${eff.league.ppp} points per possession on ${Math.round(eff.league.possessions)} possessions; ` +
+      (eff.counted
+        ? `${freeThrows.length} free throws on record, ${eff.ftRate} of FTA ends a possession`
+        : `trips estimated at ${eff.ftRate} of FTA`)
+  );
+  writeExplorer(eff, {
+    teams, playerTotals, box, listed, playerZones, mainTeam,
+    pages: new Set(players.map((p) => p.player_id)),
+  });
 
   // Located shots as flat rows: [x, y, made, value]. Rounding to one
   // decimal is well inside the accuracy of courtside-recorded
@@ -421,6 +462,10 @@ async function main() {
         const final = meta?.status === "final" && meta.home_points != null && meta.away_points != null;
         const us = final ? (home ? meta.home_points : meta.away_points) : null;
         const them = final ? (home ? meta.away_points : meta.home_points) : null;
+        // No final score saved for the game yet: the box score has one.
+        const mine = eff.games[game]?.[team];
+        const theirs = eff.games[game]?.[opponent];
+        const boxed = !final && mine && theirs && mine[2] !== theirs[2] ? [mine[2], theirs[2]] : null;
         return {
           id: game,
           date: (meta?.start_date as string | undefined) ?? null,
@@ -428,10 +473,18 @@ async function main() {
           // Only a Division I opponent has a page to link to.
           opponentId: teamName.has(opponent) ? opponent : null,
           home,
-          result: final ? `${us > them ? "W" : "L"} ${us}-${them}` : null,
+          result: final
+            ? `${us > them ? "W" : "L"} ${us}-${them}`
+            : boxed
+              ? `${boxed[0] > boxed[1] ? "W" : "L"} ${boxed[0]}-${boxed[1]}`
+              : null,
           // Made, attempted, threes made, threes attempted, expected points.
           taken: lineOf(sides.get(`${game}|${team}`)),
           allowed: lineOf(sides.get(`${game}|${opponent}`)),
+          // From the box score, where the season has one: free throws
+          // made, attempted, points, possessions.
+          box: eff.games[game]?.[team] ?? null,
+          oppBox: eff.games[game]?.[opponent] ?? null,
         };
       })
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.id - a.id);
@@ -452,7 +505,12 @@ async function main() {
   // opponent and result come from his team's list above.
   const playerGames: Record<number, number[][]> = {};
   for (const [player, mine] of playerLines) {
-    playerGames[player] = [...mine].map(([game, l]) => [game, l.team, l.fgm, l.fga, l.tm, l.ta, Math.round(l.xp * 10) / 10]);
+    // Then, from the box score: free throws made, attempted, points
+    // (-1 each when that game has no box score).
+    playerGames[player] = [...mine].map(([game, l]) => [
+      game, l.team, l.fgm, l.fga, l.tm, l.ta, Math.round(l.xp * 10) / 10,
+      ...(eff.playerGames[player]?.[game] ?? [-1, -1, -1]),
+    ]);
   }
   write(`${OUT}/player-games.json`, playerGames);
   console.log(`games: ${gameCount} team-games for ${gamesOf.size} teams`);
@@ -501,6 +559,118 @@ async function main() {
 
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`\ndone in ${secs}s — now run \`next build\`, which reads these files and never calls Supabase.`);
+}
+
+const POSITIONS: Record<string, string> = {
+  Guard: "G", "Point Guard": "G", "Shooting Guard": "G", G: "G", PG: "G", SG: "G",
+  Forward: "F", "Small Forward": "F", "Power Forward": "F", F: "F", SF: "F", PF: "F",
+  Center: "C", C: "C",
+};
+
+/** The eight zones, in the order their attempts and makes are written. */
+const EXPLORER_ZONES = [
+  "restricted_area", "paint_non_ra", "mid_range", "corner_3_left",
+  "corner_3_right", "wing_3_left", "wing_3_right", "top_3",
+];
+
+/**
+ * public/data/<season>/explorer.json: one row per player for the Shot
+ * Explorer, which filters and sorts them in the browser. Arrays, not
+ * objects, to keep it small; app/explorer/fields.ts names the columns.
+ *
+ *   [id, name, team id, position, height (in), games, minutes, points,
+ *    FGA, FGM, 3PA, 3PM, FTA, FTM, turnovers, offensive rebounds,
+ *    possessions used x 10,
+ *    attempts and makes for each of the eight zones (16 numbers),
+ *    putback attempts, makes, points, quick-shot attempts, makes, points,
+ *    assisted makes, 1 if he has a page of his own]
+ */
+function writeExplorer(
+  eff: EfficiencyFile,
+  d: {
+    teams: any[]; playerTotals: any[]; box: any[]; listed: any[]; playerZones: any[];
+    mainTeam: Map<number, { team_id: number; name: string }>;
+    /** Players with a page: the picker list. */
+    pages: Set<number>;
+  },
+) {
+  const d1 = new Set<number>(d.teams.map((t) => t.id));
+  // Position and height: the season's roster, else the season stats file
+  // the ranking keeps (positions only), else unknown.
+  const position = new Map<number, string>();
+  const height = new Map<number, number>();
+  const names = new Map<number, string>();
+  // Oldest first, so the season being exported has the last word; an
+  // earlier season's position stands in for a player this one doesn't list.
+  for (const year of [SEASON - 2, SEASON - 1, SEASON + 1, SEASON]) {
+    const cache = `scripts/.cache/player-stats-${year}.json`;
+    if (!existsSync(cache)) continue;
+    for (const r of JSON.parse(readFileSync(cache, "utf8")) as any[]) {
+      if (POSITIONS[r.position]) position.set(r.athleteId, POSITIONS[r.position]);
+      if (r.name && year === SEASON) names.set(r.athleteId, r.name);
+    }
+  }
+  for (const r of d.listed) {
+    if (POSITIONS[r.position]) position.set(r.player_id, POSITIONS[r.position]);
+    if (r.height_in) height.set(r.player_id, r.height_in);
+    if (r.players?.name) names.set(r.player_id, r.players.name);
+  }
+
+  const shots = new Map<number, { fga: number; fgm: number; tpa: number; tpm: number }>();
+  for (const p of d.playerTotals) {
+    const t = shots.get(p.player_id) ?? { fga: 0, fgm: 0, tpa: 0, tpm: 0 };
+    t.fga += p.attempts; t.fgm += p.makes; t.tpa += p.three_attempts; t.tpm += p.three_makes;
+    shots.set(p.player_id, t);
+    names.set(p.player_id, p.player_name);
+  }
+  const zones = new Map<number, number[]>();
+  for (const z of d.playerZones) {
+    const i = EXPLORER_ZONES.indexOf(z.zone);
+    if (i < 0) continue;
+    const row = zones.get(z.player_id) ?? new Array(16).fill(0);
+    row[2 * i] += z.attempts; row[2 * i + 1] += z.makes;
+    zones.set(z.player_id, row);
+  }
+  const boxes = new Map<number, { games: number; minutes: number; team: number; most: number }>();
+  for (const r of d.box) {
+    const b = boxes.get(r.player_id) ?? { games: 0, minutes: 0, team: r.team_id, most: -1 };
+    b.games += r.games ?? 0; b.minutes += r.minutes ?? 0;
+    if ((r.minutes ?? 0) > b.most) { b.most = r.minutes ?? 0; b.team = r.team_id; }
+    boxes.set(r.player_id, b);
+  }
+
+  const rows: (number | string)[][] = [];
+  let unknown = 0;
+  for (const [key, line] of Object.entries(eff.players)) {
+    const id = Number(key);
+    const s = shots.get(id);
+    const b = boxes.get(id);
+    const team = d.mainTeam.get(id)?.team_id ?? b?.team;
+    if (team == null || !d1.has(team)) continue;
+    // The box score is the official count; the shot data stands in when
+    // a player has no box line.
+    const fga = line.fga || s?.fga || 0;
+    if (!fga && !line.fta) continue;
+    const pos = position.get(id) ?? "";
+    if (!pos) unknown++;
+    rows.push([
+      id, names.get(id) ?? "Unknown", team, pos, height.get(id) ?? 0, b?.games ?? 0, b?.minutes ?? 0, line.points,
+      fga, line.fgm || s?.fgm || 0, s?.tpa ?? 0, line.threeM || s?.tpm || 0, line.fta, line.ftm, line.to, line.oreb,
+      Math.round(line.possessions * 10),
+      ...(zones.get(id) ?? new Array(16).fill(0)),
+      ...line.plays.putback, ...line.plays.quick, line.assisted, d.pages.has(id) ? 1 : 0,
+    ]);
+  }
+  const file = {
+    season: SEASON,
+    counted: eff.counted,
+    teams: d.teams.map((t) => [t.id, t.school, conferenceOf(t.id, SEASON, t.conference) ?? "Independent"]),
+    players: rows,
+  };
+  write(`${PUB}/explorer.json`, file);
+  const kb = Math.round(JSON.stringify(file).length / 1024);
+  console.log(`explorer: ${rows.length} players, ${unknown} with no position (shown as Unknown), ${kb} KB`);
+  if (kb > 2048) console.log("  WARNING: explorer.json is over 2 MB");
 }
 
 /**

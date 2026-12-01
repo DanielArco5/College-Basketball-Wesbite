@@ -16,6 +16,8 @@
  * (supabase/free-throws.sql). Used by the import and by the backfill.
  */
 
+import type { TripKind } from "../lib/efficiency";
+
 export type FtPlay = {
   id?: number;
   sourceId?: string;
@@ -34,7 +36,7 @@ export type FtPlay = {
   participants?: { id?: number; name?: string }[];
 };
 
-export type TripKind = "two" | "three" | "and_one" | "one_miss" | "one_made";
+export type { TripKind };
 
 export type FtRow = {
   source_play_id: string;

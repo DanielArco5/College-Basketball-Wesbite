@@ -934,3 +934,23 @@ body:has(.wrap) {
   border-bottom: 1px solid var(--rule);
 }
 .game-open button:hover { border-bottom-color: var(--accent); }
+
+/* --- Efficiency: free throws and points per possession -------------- */
+
+.eff { margin: 0 0 2.25rem; }
+.eff-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1.5rem 2.5rem;
+  margin-top: 1.25rem;
+}
+.eff .breakdown table { font-size: 0.98rem; }
+.eff .breakdown td { padding: 0.4rem 0; }
+.eff-second { margin-top: 1.5rem; }
+.eff-vs {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--ink-dim);
+}
+/* Free throws under the zone table: set off, since they aren't a zone. */
+.breakdown tr.ft-row td { border-top: 2px solid var(--rule); }

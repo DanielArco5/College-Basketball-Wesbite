@@ -204,12 +204,15 @@ async function ingestDate(dateISO: string, season: number, untrackedOnly = false
 
   // Archive raw before touching anything else. This is the failover.
   if (!untrackedOnly && archive) {
-    await db.from("ingest_raw").insert({
+    const { error } = await db.from("ingest_raw").insert({
       endpoint: "/plays/date",
       params,
       row_count: plays.length,
       payload: plays,
     });
+    // The copy is a spare, not the import: say so and carry on. (It used
+    // to fail silently, which left days with no copy at all.)
+    if (error) console.warn(`  raw copy of ${dateISO} not saved (${String(error.message).slice(0, 100)})`);
   }
 
   const teams = new Map<number, Record<string, unknown>>();

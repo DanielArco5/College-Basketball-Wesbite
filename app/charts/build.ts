@@ -4,6 +4,7 @@ import {
   LIVE_SEASON,
   SEASONS,
   accentFor,
+  getEfficiency,
   getLeagueTotals,
   getPlayer,
   getPlayerBox,
@@ -27,7 +28,9 @@ import {
   type Totals,
   type ZoneStat,
 } from "@/lib/static-data";
+import type { Line } from "@/lib/efficiency";
 import type { SeasonData } from "./ChartView";
+import type { EffView } from "./Efficiency";
 import type { GameRow } from "./GameLog";
 import type { QualityLine } from "./QualityStrip";
 import type { RosterPlayer, RosterSeason, RosterStats } from "./Roster";
@@ -116,13 +119,38 @@ function teamQuality(s: Season, id: number, side: "offense" | "defense"): Qualit
   };
 }
 
+/** One line of the efficiency file, with the Division I figures beside it. */
+function effView(s: Season, line: Line | null | undefined): EffView | null {
+  const league = getEfficiency(s)?.league;
+  if (!line || !league || !line.possessions) return null;
+  return {
+    ppp: line.ppp,
+    leaguePpp: league.ppp,
+    possessions: line.possessions,
+    points: line.points,
+    ftm: line.ftm,
+    fta: line.fta,
+    leagueFtPct: league.fta ? league.ftm / league.fta : null,
+    turnovers: line.to,
+    leagueToRate: league.possessions ? (100 * league.to) / league.possessions : null,
+    ftSource: line.ftSource,
+    ftRate: line.ftRate,
+    endings: line.endings,
+    trips: line.trips,
+    plays: line.plays,
+    leaguePlays: league.plays,
+    assisted: line.assisted,
+    shotMakes: line.shotMakes,
+  };
+}
+
 const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }) : "";
 
 /** A player's games, newest first, with his own shooting line in each. */
 function gamesForPlayer(s: Season, id: number): GameRow[] {
   const metaOf = new Map<number, Map<number, ReturnType<typeof getTeamGames>[number]>>();
-  const rows = getPlayerGames(s, id).flatMap(([game, teamId, fgm, fga, threeM, threeA, expected]) => {
+  const rows = getPlayerGames(s, id).flatMap(([game, teamId, fgm, fga, threeM, threeA, expected, ftm, fta, points]) => {
     let games = metaOf.get(teamId);
     if (!games) metaOf.set(teamId, (games = new Map(getTeamGames(s, teamId).map((g) => [g.id, g]))));
     const g = games.get(game);
@@ -141,6 +169,10 @@ function gamesForPlayer(s: Season, id: number): GameRow[] {
         threeM,
         threeA,
         expected,
+        ftm: fta == null || fta < 0 ? null : ftm,
+        fta: fta == null || fta < 0 ? null : fta,
+        points: points == null || points < 0 ? null : points,
+        possessions: null,
       } satisfies GameRow,
     }];
   });
@@ -151,7 +183,12 @@ function gamesForPlayer(s: Season, id: number): GameRow[] {
 function gamesFor(s: Season, id: number, side: "offense" | "defense"): GameRow[] {
   return getTeamGames(s, id).map((g) => {
     const [fgm, fga, threeM, threeA, expected] = side === "defense" ? g.allowed : g.taken;
+    const box = (side === "defense" ? g.oppBox : g.box) ?? null;
     return {
+      ftm: box ? box[0] : null,
+      fta: box ? box[1] : null,
+      points: box ? box[2] : null,
+      possessions: box ? box[3] : null,
       id: g.id,
       date: shortDate(g.date),
       opponent: g.opponent,
@@ -202,6 +239,7 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       accent: accentFor(team),
       box: getPlayerBox(s, id).map((row) => without(row, "player_id", "team_id")),
       quality: playerQuality(s, id),
+      eff: effView(s, getEfficiency(s)?.players[id]),
       games: gamesForPlayer(s, id),
       // A player's shots already carry their game; no second file.
       gamesUrl: null,
@@ -244,6 +282,7 @@ export function teamPage(
       accent: accentFor(team),
       box: [],
       quality: teamQuality(s, id, side),
+      eff: effView(s, getEfficiency(s)?.teams[id]?.[side]),
       games: gamesFor(s, id, side),
       gamesUrl: `/data/${s}/games/team-${id}.json`,
       shotsUrl: `/data/${s}/shots/team-${side === "defense" ? "def-" : ""}${id}.json`,

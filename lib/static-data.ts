@@ -15,6 +15,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Zone } from "./court";
+import type { EfficiencyFile, GameSideLine } from "./efficiency";
 import type { PlayerQuality, QualityFile, TeamQuality } from "./shot-quality-build";
 import { SEASONS, type Season } from "./seasons";
 
@@ -205,6 +206,9 @@ export type TeamGame = {
   /** Field goals made, attempted, threes made, attempted, expected points. */
   taken: [number, number, number, number, number];
   allowed: [number, number, number, number, number];
+  /** From the box score: free throws made, attempted, points, possessions. Null without one. */
+  box?: GameSideLine | null;
+  oppBox?: GameSideLine | null;
 };
 
 /** A team's games, newest first. Empty for a season exported before they were kept. */
@@ -213,10 +217,14 @@ export const getTeamGames = (s: Season, id: number) =>
 
 /**
  * A player's games: game id, the team he played it for, field goals
- * made, attempted, threes made, attempted, expected points.
+ * made, attempted, threes made, attempted, expected points, then free
+ * throws made, attempted and points from the box score (-1 without one).
  */
 export const getPlayerGames = (s: Season, id: number) =>
   read<Record<number, number[][]>>(s, "player-games.json", {})[id] ?? [];
+
+/** Free throws, possessions and how they end; null for a season exported before they existed. */
+export const getEfficiency = (s: Season) => read<EfficiencyFile | null>(s, "eff.json", null);
 
 /** Shot-quality ratings; null for a season exported before they existed. */
 export const getQuality = (s: Season) => read<QualityFile | null>(s, "quality.json", null);

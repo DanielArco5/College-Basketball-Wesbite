@@ -98,6 +98,29 @@ in `scripts/tweet/shooters.ts`. Each post ends
 with a link to the site; X charged 20 cents for a post with a link when
 this was written.
 
+## Free throws, points per possession, the Shot Explorer
+
+All of it is made by the export (`npm run export-data`) and needs no
+step of its own:
+
+- `data/<season>/eff.json`: free throws, possessions and how they end,
+  for every team and player (`lib/efficiency.ts` has the arithmetic).
+- `public/data/<season>/explorer.json`: one row per player for
+  `/explorer`. Its columns and filters are lists in
+  `app/explorer/fields.ts`; a new filter is one entry there.
+
+Free throws live in their own table, `free_throw_events`
+(`supabase/free-throws.sql`), filled by every shot import from 2026-27
+on. If a day's free throws are missing, re-import the day
+(`npm run ingest -- --date 2026-11-21 --no-archive`, one API call) or,
+when the raw plays are archived, `npm run backfill-free-throws -- --write`
+(no API calls). 2025-26 has no free-throw events: its trips to the line
+are estimated as 0.44 of attempts, and the pages say so.
+
+Importing shots by hand: `npm run ingest -- --resume` catches the
+current season up to today. `--from`/`--to` (without `--resume`) redo
+specific days.
+
 ## Change code or design
 
 Edit locally (or ask Claude), then:

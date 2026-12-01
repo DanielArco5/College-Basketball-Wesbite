@@ -7,7 +7,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RawShot } from "../lib/shot-quality-build";
 
-export type ShotRow = RawShot & { zone: string | null };
+export type ShotRow = RawShot & {
+  zone: string | null;
+  /** Row id: play order within a second, for the play-type labels. */
+  id: number;
+  period: number | null;
+  /** Only ever recorded on a make. */
+  assisted: boolean;
+};
 
 const PAGE = 1000;
 const WAITS_S = [5, 20, 60, 120];
@@ -30,7 +37,7 @@ export async function fetchSeasonShots(db: SupabaseClient<any, any, any>, season
       const res = await db
         .from("shot_events")
         .select(
-          "id, game_id, player_id, team_id, opponent_id, play_type, score_value, made, x, y, seconds_remaining, zone",
+          "id, game_id, player_id, team_id, opponent_id, play_type, score_value, made, x, y, seconds_remaining, zone, period, assisted",
         )
         .eq("season", season)
         .gt("id", lastId)
@@ -63,6 +70,9 @@ export async function fetchSeasonShots(db: SupabaseClient<any, any, any>, season
         y: s.y,
         seconds_remaining: s.seconds_remaining,
         zone: s.zone,
+        id: s.id,
+        period: s.period,
+        assisted: !!s.assisted,
       });
     }
     lastId = (data[data.length - 1] as { id: number }).id;

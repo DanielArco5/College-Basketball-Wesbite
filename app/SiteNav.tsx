@@ -20,6 +20,7 @@ const LINKS = [
     // A player's or team's chart is part of this section too.
     also: ["/player", "/team", "/shots"],
   },
+  { href: "/explorer", label: "Shot Explorer", season: "2025-26 to 2026-27", ready: true },
   { href: "/shot-quality", label: "Shot quality", season: "2025-26 to 2026-27", ready: true },
   { href: "/rankings", label: "Top 25", season: "2026-27", ready: true },
 ] as { href: string; label: string; season: string | null; ready: boolean; also?: string[] }[];
