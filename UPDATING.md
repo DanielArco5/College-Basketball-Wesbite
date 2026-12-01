@@ -98,6 +98,7 @@ to `tweet-previews/`:
 npm run tweet -- shooters                    # yesterday's hot and cold players
 npm run tweet -- teams                       # yesterday's hot and cold teams
 npm run tweet -- shooters --date 2026-11-14
+npm run tweet -- zones                       # yesterday's hottest shooter from every zone
 npm run tweet -- week                        # shooter of the week (posts itself on Mondays)
 npm run tweet -- movers                      # biggest movers in the rankings (Mondays)
 npm run tweet -- chart --team "Alabama"      # a team's season chart, by hand only
