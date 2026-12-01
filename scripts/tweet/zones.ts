@@ -7,11 +7,12 @@
  * gives one player enough from a single corner). Shots without a
  * recorded location belong to no zone and aren't counted.
  *
- * Two images: the five leaders as a list, and the same five on the court.
+ * Two images: the five leaders as a list, and the same five on the court
+ * as a heat map in the site's zone-chart colors.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { HOOP, VIEW_H, VIEW_W, chartZone, zoneOf, type Zone } from "../../lib/court";
+import { COLOR_RANGE_PTS, HOOP, VIEW_H, VIEW_W, chartZone, zoneColor, zoneOf, type Zone } from "../../lib/court";
 import { HOT, d1Game, loadDay, loadRange, longDate, weekday, type Day } from "./day";
 import { FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark, pct } from "./render";
 import { ARC_R, CORNER_W, courtLines, zoneShapes } from "./team-chart";
@@ -37,7 +38,7 @@ function areaOf(x: number, y: number): Area {
   return "above";
 }
 
-type Leader = { area: Area; name: string; teamId: number; opponentId: number | null; games: number; made: number; att: number };
+type Leader = { area: Area; name: string; teamId: number; opponentId: number | null; games: number; made: number; att: number; /** Makes the D1 average would give from the same spots. */ exp: number };
 
 export type ZonesPost = { text: string; svgs: string[]; summary: string };
 
@@ -59,10 +60,11 @@ export async function zonesPost(
     const key = `${area}:${s.playerId}`;
     let t = tallies.get(key);
     if (!t) {
-      t = { area, name: s.name, teamId: s.teamId, opponentId: s.opponentId, games: 0, made: 0, att: 0, seen: new Set() };
+      t = { area, name: s.name, teamId: s.teamId, opponentId: s.opponentId, games: 0, made: 0, att: 0, exp: 0, seen: new Set() };
       tallies.set(key, t);
     }
     t.att += 1;
+    t.exp += data.d1.get(zoneOf(s.x, s.y)) ?? 0;
     if (s.made) t.made += 1;
     t.seen.add(s.gameId);
   }
@@ -138,29 +140,95 @@ function listCard(data: Day, leaders: Leader[], day: string, week: boolean, shor
   );
 }
 
-/** The same leaders, each written on his zone of the court. */
+/** Points above or below the D1 average at which a zone is fully colored. Twice the other
+ *  post charts' scale: a zone's leader is always far above average, and at 25 all five would be the same green. */
+const RANGE_PTS = 50;
+/** `diff` is a fraction: 0.10 is ten points above average. On the site's zone-chart colors. */
+const heat = (diff: number) => zoneColor((diff * COLOR_RANGE_PTS.player) / RANGE_PTS, "player");
+/** Width of bold Geist, per character, as a share of the font size. */
+const CHAR_W = 0.6;
+/** The largest font size, up to `max`, at which `text` fits in `width`. */
+const fit = (text: string, width: number, max: number) => Math.min(max, width / (CHAR_W * Math.max(text.length, 1)));
+
+/**
+ * The same leaders as a heat map: each zone colored by its leader's FG%
+ * against the D1 average there, with his name sized to fit inside it,
+ * on both sides of the court where the zone has two.
+ */
 function courtCard(data: Day, leaders: Leader[], day: string, week: boolean, short: (id: number | null) => string) {
   const LINE = "#16110D";
   const SCALE = 1.5;
-  const x0 = (W - VIEW_W * SCALE) / 2;
+  const x0 = 56;
   const y0 = 138;
   const by = new Map(leaders.map((l) => [l.area, l]));
+  const gap = (l: Leader) => l.made / l.att - l.exp / l.att;
   const fill = (z: Zone) => {
     const zone = chartZone(z);
     const area: Area =
       zone === "restricted_area" ? "rim" : zone === "paint_non_ra" ? "paint" : zone === "mid_range" ? "mid" : zone.startsWith("corner") ? "corner" : "above";
-    return by.has(area) ? HOT : "#3A2F26";
+    const l = by.get(area);
+    return l ? heat(gap(l)) : "#3A2F26";
   };
-  const last = (name: string) => clip(name.split(" ").slice(1).join(" ") || name, 16);
-  const label = (area: Area, x: number, y: number, size = 17) => {
+  const last = (name: string) => name.split(" ").slice(1).join(" ") || name;
+  /** Name over his line, centered at x, in a space `width` wide. The full name where it fits. */
+  const label = (area: Area, x: number, y: number, width: number, max: number, min = 13) => {
     const l = by.get(area);
     if (!l) return "";
+    const name = fit(l.name, width, max) >= min ? l.name : last(l.name);
+    const size = fit(name, width, max);
+    const stat = `${pct(l.made / l.att, 0)} · ${l.made}/${l.att}`;
+    const small = Math.min(size * 0.78, fit(stat, width, max) * 0.9);
     return `
-      <text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${LINE}" text-anchor="middle">${esc(last(l.name))}</text>
-      <text x="${x}" y="${y + size * 0.95}" font-size="${size * 0.7}" font-weight="500" fill="${LINE}" text-anchor="middle">${esc(short(l.teamId))} · ${l.made}/${l.att}</text>`;
+      <text x="${x}" y="${y}" font-size="${size}" font-weight="700" fill="${LINE}" text-anchor="middle">${esc(name)}</text>
+      <text x="${x}" y="${y + small * 1.25}" font-size="${small}" font-weight="500" fill="${LINE}" text-anchor="middle">${esc(stat)}</text>`;
   };
-  const corner = by.get("corner");
-  const cornerText = corner ? `${last(corner.name)} ${corner.made}/${corner.att}` : "";
+  /** A corner is 33 wide and 99 long: two lines, turned to run along it. */
+  const cornerLabel = (x: number, turn: number) => {
+    const l = by.get("corner");
+    if (!l) return "";
+    const name = last(l.name);
+    const size = fit(name, 90, 12);
+    return `
+      <g transform="translate(${x} 270.5) rotate(${turn})">
+        <text y="-2" font-size="${size}" font-weight="700" fill="${LINE}" text-anchor="middle">${esc(name)}</text>
+        <text y="10" font-size="9.5" font-weight="500" fill="${LINE}" text-anchor="middle">${pct(l.made / l.att, 0)} · ${l.made}/${l.att}</text>
+      </g>`;
+  };
+
+  // Right-hand panel: the five, and the color key.
+  const px = x0 + VIEW_W * SCALE + 32;
+  const pw = W - 56 - px;
+  const ph = VIEW_H * SCALE;
+  const rowH = 72;
+  // One size for all five names: the longest one's.
+  const nameSize = Math.min(...leaders.map((l) => fit(l.name, pw - 160, 20)));
+  const rows = leaders
+    .map((l, i) => {
+      const y = y0 + 20 + i * rowH;
+      const g = Math.round(100 * gap(l));
+      return `
+      ${i ? `<line x1="${px + 24}" x2="${px + pw - 24}" y1="${y}" y2="${y}" stroke="${RULE}"/>` : ""}
+      <rect x="${px + 24}" y="${y + 16}" width="14" height="14" rx="3" fill="${heat(gap(l))}"/>
+      <text x="${px + 48}" y="${y + 28}" font-size="13" font-weight="700" letter-spacing="1.2" fill="${MUTED}">${esc(AREA[l.area].short.toUpperCase())}</text>
+      <text x="${px + 24}" y="${y + 56}" font-size="${nameSize}" font-weight="700" fill="${FG}">${esc(l.name)}</text>
+      <text x="${px + pw - 24}" y="${y + 30}" font-size="15" fill="${MUTED}" text-anchor="end">${esc(clip(short(l.teamId), 16))}</text>
+      <text x="${px + pw - 24}" y="${y + 56}" font-size="19" font-weight="700" fill="${FG}" text-anchor="end">${g >= 0 ? "+" : "−"}${Math.abs(g)} pts</text>`;
+    })
+    .join("");
+  const stops = Array.from({ length: 11 }, (_, i) => {
+    const pts = -RANGE_PTS + (i * 2 * RANGE_PTS) / 10;
+    return `<stop offset="${i * 10}%" stop-color="${heat(pts / 100)}"/>`;
+  }).join("");
+  const ky = y0 + ph - 76;
+  const panel = `
+    <defs><linearGradient id="scale">${stops}</linearGradient></defs>
+    <rect x="${px}" y="${y0}" width="${pw}" height="${ph}" rx="14" fill="${PANEL}"/>
+    ${rows}
+    <text x="${px + 24}" y="${ky}" font-size="14" fill="${MUTED}">FG% vs D1 average, by zone</text>
+    <rect x="${px + 24}" y="${ky + 12}" width="${pw - 48}" height="12" rx="6" fill="url(#scale)"/>
+    <text x="${px + 24}" y="${ky + 44}" font-size="13" fill="${MUTED}">−${RANGE_PTS} pts</text>
+    <text x="${px + pw - 24}" y="${ky + 44}" font-size="13" fill="${MUTED}" text-anchor="end">+${RANGE_PTS} pts</text>`;
+
   return frame(
     `
     <text x="56" y="68" font-size="40" font-weight="700" fill="${FG}">Hottest shooter from every zone</text>
@@ -175,14 +243,15 @@ function courtCard(data: Day, leaders: Leader[], day: string, week: boolean, sho
         ${zoneShapes(fill)}
         ${courtLines(LINE)}
       </g>
-      ${label("above", 250, 26, 17)}
-      ${label("mid", 112, 190, 16)}
-      ${label("paint", 250, 156, 15)}
-      ${label("rim", 250, 246, 12)}
-      ${cornerText ? `<text transform="translate(21 250) rotate(-90)" font-size="11" font-weight="700" fill="${LINE}" text-anchor="middle">${esc(cornerText)}</text>` : ""}
-      ${cornerText ? `<text transform="translate(${VIEW_W - 21} 250) rotate(90)" font-size="11" font-weight="700" fill="${LINE}" text-anchor="middle">${esc(cornerText)}</text>` : ""}
-    </g>`,
-    "Each zone names its hottest shooter, with makes/attempts from there. The corners count as one zone.",
+      ${label("above", 250, 24, 300, 17)}
+      ${label("mid", 112, 196, 128, 15, 11)}
+      ${label("mid", VIEW_W - 112, 196, 128, 15, 11)}
+      ${label("paint", 250, 158, 108, 14, 11)}
+      ${label("rim", 250, 247, 66, 11, 99)}
+      ${cornerLabel(17, -90)}
+      ${cornerLabel(VIEW_W - 17, 90)}
+    </g>
+    ${panel}`,
+    "Each zone names its hottest shooter, colored by his FG% there against the Division I average. Corners count as one zone.",
   );
 }
-
