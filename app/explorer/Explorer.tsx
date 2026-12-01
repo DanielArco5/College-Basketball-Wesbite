@@ -72,7 +72,7 @@ function fromHash(hash: string, fallback: number): View {
   return {
     season: Number(p.get("s")) || fallback,
     zone: shotType(p.get("zone") ?? "fg").key,
-    sort: p.get("sort") ?? "pct",
+    sort: p.get("sort") ?? "att",
     dir: p.get("dir") === "asc" ? "asc" : "desc",
     min: min !== null && min !== "" && Number.isFinite(Number(min)) ? Number(min) : null,
     q: p.get("q") ?? "",
@@ -89,7 +89,7 @@ function toHash(v: View, newest: number) {
   if (v.zone !== "fg") p.set("zone", v.zone);
   if (v.min !== null) p.set("min", String(v.min));
   for (const [k, [lo, hi]] of Object.entries(v.range)) if (lo !== "" || hi !== "") p.set(k, `${lo}..${hi}`);
-  if (v.sort !== "pct") p.set("sort", v.sort);
+  if (v.sort !== "att") p.set("sort", v.sort);
   if (v.dir !== "desc") p.set("dir", v.dir);
   if (v.q) p.set("q", v.q);
   if (v.wide) p.set("wide", "1");
@@ -186,7 +186,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
       }
       return true;
     });
-    const col = columns.find((c) => c.key === view.sort) ?? columns.find((c) => c.key === "pct") ?? columns[0];
+    const col = columns.find((c) => c.key === view.sort) ?? columns.find((c) => c.key === "att") ?? columns[0];
     const sign = view.dir === "asc" ? 1 : -1;
     const of = (p: Player) => valueOf(col.metric, p, col.type ?? type);
     return rows.sort((a, b) => {
@@ -281,6 +281,19 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
           );
         })}
         <label>
+          <span>Sort by</span>
+          <select
+            value={columns.some((c) => c.key === view.sort) ? view.sort : columns[0].key}
+            onChange={(e) => set({ sort: e.target.value, dir: "desc" })}
+          >
+            {columns.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.key === "att" ? "Attempts" : c.key === "pct" ? `Make % (${type.short})` : c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           <span>Player</span>
           <input type="search" value={view.q} placeholder="Search players" onChange={(e) => set({ q: e.target.value })} />
         </label>
@@ -343,7 +356,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
           )}
         </p>
         <label className="ex-check">
-          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, sort: "pct" })} />
+          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, sort: e.target.checked ? `pct:${type.key}` : "att" })} />
           Every shot type side by side
         </label>
         <button

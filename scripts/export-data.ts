@@ -53,6 +53,7 @@ import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { existsSync, readFileSync } from "node:fs";
 import { conferenceOf } from "../lib/conferences";
+import { zoneOf } from "../lib/court";
 import { buildEfficiency, type EfficiencyFile } from "../lib/efficiency";
 import { getScoreboardWire } from "../lib/scoreboard";
 import { makeChance } from "../lib/shot-quality";
@@ -290,6 +291,60 @@ async function main() {
   // has a type and a result); the located ones are also written out for
   // the "Every shot" view.
   const shotRows = await fetchSeasonShots(db, SEASON);
+  // A shot's zone is filled in by the database's summary refresh, which
+  // can be a day behind; a located shot without one is filed the same way
+  // here, so new games aren't left off the charts.
+  for (const s of shotRows) {
+    if (!s.zone && s.x !== null && s.y !== null) s.zone = zoneOf(Number(s.x), Number(s.y));
+  }
+
+  // Every player's shots by zone, counted from the shots themselves. The
+  // database's player summary has been seen to leave a zone out entirely
+  // (the right corner, all of 2026-27), so it's checked against this.
+  const zoneTally = new Map<number, Map<string, [number, number]>>();
+  for (const s of shotRows) {
+    if (!s.zone || s.player_id == null || !teamName.has(s.team_id)) continue;
+    let mine = zoneTally.get(s.player_id);
+    if (!mine) zoneTally.set(s.player_id, (mine = new Map()));
+    const t = mine.get(s.zone) ?? [0, 0];
+    t[0] += 1;
+    if (s.made) t[1] += 1;
+    mine.set(s.zone, t);
+  }
+  const leagueZone = new Map<string, [number, number]>();
+  for (const mine of zoneTally.values()) {
+    for (const [zone, [att, made]] of mine) {
+      const t = leagueZone.get(zone) ?? [0, 0];
+      t[0] += att;
+      t[1] += made;
+      leagueZone.set(zone, t);
+    }
+  }
+  // Zone files for the player pages: the summary's rows, plus any zone it
+  // left out, straight from the shots.
+  let patched = 0;
+  for (const [id, mine] of zoneTally) {
+    const rows = byPlayer.get(id);
+    if (!rows) continue;
+    const have = new Set(rows.map((r) => r.zone));
+    let added = false;
+    for (const [zone, [att, made]] of mine) {
+      if (have.has(zone)) continue;
+      const [la, lm] = leagueZone.get(zone)!;
+      const league = la ? lm / la : 0;
+      rows.push({
+        player_id: id, season: SEASON, zone, attempts: att, makes: made,
+        raw_fg_pct: made / att, fg_pct: made / att, league_fg_pct: league,
+        fg_pct_vs_league: made / att - league, color_bucket: "",
+      });
+      added = true;
+    }
+    if (added) {
+      write(`${OUT}/zones/player-${id}.json`, rows);
+      patched++;
+    }
+  }
+  if (patched) console.log(`player zones: ${patched} players had a zone the summary left out; added from the shots`);
 
   // The team each player shot most for: where his shots are filed below,
   // and the team beside his name in the ratings. The same rule the page
@@ -349,7 +404,7 @@ async function main() {
         : `trips estimated at ${eff.ftRate} of FTA`)
   );
   writeExplorer(eff, {
-    teams, playerTotals, box, listed, playerZones, mainTeam,
+    teams, playerTotals, box, listed, zoneTally, mainTeam,
     pages: new Set(players.map((p) => p.player_id)),
   });
 
@@ -588,7 +643,9 @@ const EXPLORER_ZONES = [
 function writeExplorer(
   eff: EfficiencyFile,
   d: {
-    teams: any[]; playerTotals: any[]; box: any[]; listed: any[]; playerZones: any[];
+    teams: any[]; playerTotals: any[]; box: any[]; listed: any[];
+    /** By player, then zone: attempts and makes. */
+    zoneTally: Map<number, Map<string, [number, number]>>;
     mainTeam: Map<number, { team_id: number; name: string }>;
     /** Players with a page: the picker list. */
     pages: Set<number>;
@@ -624,12 +681,15 @@ function writeExplorer(
     names.set(p.player_id, p.player_name);
   }
   const zones = new Map<number, number[]>();
-  for (const z of d.playerZones) {
-    const i = EXPLORER_ZONES.indexOf(z.zone);
-    if (i < 0) continue;
-    const row = zones.get(z.player_id) ?? new Array(16).fill(0);
-    row[2 * i] += z.attempts; row[2 * i + 1] += z.makes;
-    zones.set(z.player_id, row);
+  for (const [id, mine] of d.zoneTally) {
+    const row = new Array(16).fill(0);
+    for (const [zone, [att, made]] of mine) {
+      const i = EXPLORER_ZONES.indexOf(zone);
+      if (i < 0) continue;
+      row[2 * i] = att;
+      row[2 * i + 1] = made;
+    }
+    zones.set(id, row);
   }
   const boxes = new Map<number, { games: number; minutes: number; team: number; most: number }>();
   for (const r of d.box) {
