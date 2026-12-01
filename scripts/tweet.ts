@@ -3,8 +3,8 @@
  *
  *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
  *   npm run tweet -- teams                    # ... and hot and cold shooting teams
- *   npm run tweet -- zones                    # ... and the hottest shooter from every zone
- *   npm run tweet -- zones --week             # the same over the 7 days through --date
+ *   npm run tweet -- zones                    # hottest shooter from every zone, last full week
+ *   npm run tweet -- zones --day 2026-11-29   # the same for one day (by hand only)
  *   npm run tweet -- shooters --date 2026-11-14
  *   npm run tweet -- week                     # shooter of the week: the last full Monday to Sunday
  *   npm run tweet -- week --date 2026-11-29   # ... through that day
@@ -23,10 +23,10 @@
  * each once the day's full import (scripts/due.ts) is done:
  *   shooters  from 6 a.m. Eastern
  *   teams     from noon Eastern
- *   zones     from 3 p.m. Eastern: the hottest shooter from every zone
  * and once a week, from Monday:
  *   week      from 10 a.m. Eastern: the shooter of the week, Monday to Sunday
  *   movers    from 2 p.m. Eastern: the rankings' biggest risers and fallers
+ *   zones     from 4 p.m. Eastern: the week's hottest shooter from every zone
  * What's been posted is remembered in ingest_checkpoints (jobs
  * tweet:shooters, tweet:teams, tweet:zones, tweet:week and tweet:movers). Read-only otherwise, and no
  * CollegeBasketballData calls.
@@ -56,15 +56,14 @@ const POST = flag("--post");
 
 async function main() {
   const kind = args[0];
-  if (kind === "shooters" || kind === "teams" || kind === "zones") {
-    await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
-  }
-  else if (kind === "week") {
+  if (kind === "shooters" || kind === "teams") await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
+  else if (kind === "zones" && option("--day")) await zonesDay(option("--day")!);
+  else if (kind === "week" || kind === "zones") {
     // By hand: the last full Monday-to-Sunday week, and with --post it
     // counts as this week's, so the scheduled job doesn't send it again.
     const sunday = addDays(lastMonday(), -1);
     const end = option("--date") ?? sunday;
-    await weekly("week", end, end === sunday, lastMonday());
+    await weekly(kind, end, end === sunday, lastMonday());
   }
   else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
@@ -97,7 +96,7 @@ async function auto() {
   };
 
   // Players in the morning, teams at midday.
-  for (const [kind, from] of [["shooters", 6], ["teams", 12], ["zones", 15]] as const) {
+  for (const [kind, from] of [["shooters", 6], ["teams", 12]] as const) {
     await attempt(kind, async () => {
       const day = easternDay(daysAgo(1));
       const posted = await checkpoint(`tweet:${kind}`);
@@ -119,7 +118,7 @@ async function auto() {
   // through Sunday) mid-morning, the rankings' biggest movers mid-afternoon.
   // A Monday that's missed is made up on the next run, any day.
   const monday = lastMonday();
-  for (const [kind, from] of [["week", 10], ["movers", 14]] as const) {
+  for (const [kind, from] of [["week", 10], ["movers", 14], ["zones", 16]] as const) {
     await attempt(kind, async () => {
       const posted = await checkpoint(`tweet:${kind}`);
       if (posted && posted >= monday) return console.log(`${kind}: this week's already posted.`);
@@ -127,11 +126,11 @@ async function auto() {
         return console.log(`${kind}: waiting until ${from > 12 ? `${from - 12} p.m.` : `${from} a.m.`} Eastern.`);
       }
       // Only on the Monday itself can Sunday's late games still be missing.
-      if (kind === "week" && easternDay(new Date()) === monday && !(await nightImported(hour, from + 2))) {
-        return console.log("week: last night's games aren't all imported yet; next run.");
+      if (kind !== "movers" && easternDay(new Date()) === monday && !(await nightImported(hour, from + 2))) {
+        return console.log(`${kind}: last night's games aren't all imported yet; next run.`);
       }
       // The week is the seven days before its Monday.
-      await weekly(kind, kind === "week" ? addDays(monday, -1) : easternDay(new Date()), true, monday);
+      await weekly(kind, kind === "movers" ? easternDay(new Date()) : addDays(monday, -1), true, monday);
     });
   }
 
@@ -151,11 +150,16 @@ async function nightImported(hour: number, giveUp: number) {
   return hour >= giveUp && !!reached && reached >= easternDay(daysAgo(1));
 }
 
-async function daily(kind: "shooters" | "teams" | "zones", day: string, record: boolean) {
-  const post =
-    kind === "zones"
-      ? await zonesPost(db, SEASON, day, flag("--week"))
-      : await (kind === "shooters" ? shootersPost : teamsPost)(db, SEASON, day);
+/** One day's zone leaders, by hand only; the scheduled post is the week's. */
+async function zonesDay(day: string) {
+  const post = await zonesPost(db, SEASON, day, false);
+  if ("skip" in post) return console.log(`zones: nothing to post, ${post.skip}.`);
+  console.log(post.summary);
+  await send(`zones-day-${day}`, post.text, post.svgs);
+}
+
+async function daily(kind: "shooters" | "teams", day: string, record: boolean) {
+  const post = await (kind === "shooters" ? shootersPost : teamsPost)(db, SEASON, day);
   if ("skip" in post) {
     console.log(`${kind}: nothing to post, ${post.skip}.`);
     // A day off is settled, not retried every hour.
@@ -168,8 +172,13 @@ async function daily(kind: "shooters" | "teams" | "zones", day: string, record: 
 }
 
 /** `day` is the last day of the week for the shooters, the day of the ranking for the movers. */
-async function weekly(kind: "week" | "movers", day: string, record: boolean, monday = "") {
-  const post = kind === "week" ? await weekPost(db, SEASON, addDays(day, -6), day) : await moversPost(db, SEASON, day);
+async function weekly(kind: "week" | "movers" | "zones", day: string, record: boolean, monday = "") {
+  const post =
+    kind === "week"
+      ? await weekPost(db, SEASON, addDays(day, -6), day)
+      : kind === "zones"
+        ? await zonesPost(db, SEASON, day, true)
+        : await moversPost(db, SEASON, day);
   if ("skip" in post) {
     console.log(`${kind}: nothing to post, ${post.skip}.`);
     // Settled for the week, unless it only needs more days to pass.

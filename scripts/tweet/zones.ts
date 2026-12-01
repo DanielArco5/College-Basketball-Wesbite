@@ -1,5 +1,5 @@
 /**
- * The day's hottest shooter from every zone: of the Division I players
+ * The week's hottest shooter from every zone (or one day's): of the Division I players
  * with enough attempts from a spot, whoever made the highest share.
  * Ties go to more attempts.
  *
@@ -77,11 +77,19 @@ export async function zonesPost(
   if (leaders.length < 3) return { skip: `too few players with enough shots from any one zone on ${day}` };
 
   const short = (id: number | null) => (id == null ? "" : (data.teams.get(id)?.short ?? ""));
-  const when = week ? "This week's" : `${weekday(day)}'s`;
+  const shortDay = (d: string) =>
+    new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const when = week ? "The week's" : `${weekday(day)}'s`;
   const lines = (withTeam: boolean) =>
     leaders.map((l) => `${AREA[l.area].short}: ${l.name}${withTeam ? ` (${short(l.teamId)})` : ""} ${l.made}-${l.att}`);
   const text = (withTeam: boolean) =>
-    [`${when} hottest shooter from every zone in D1`, "", ...lines(withTeam), "", SITE_URL].join("\n");
+    [
+      `${when} hottest shooter from every zone in D1${week ? ` (${shortDay(from)} to ${shortDay(day)})` : ""}`,
+      "",
+      ...lines(withTeam),
+      "",
+      SITE_URL,
+    ].join("\n");
 
   return {
     // Team names go first if the post runs long.
