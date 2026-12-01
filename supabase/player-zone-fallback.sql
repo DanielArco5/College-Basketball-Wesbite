@@ -56,8 +56,10 @@ select
   end                                as color_bucket
 from shrunk;
 
+-- One row per player, team and zone: a mid-season transfer has a row
+-- for each team he shot for.
 create unique index player_zone_stats_key
-  on player_zone_stats (season, player_id, zone);
+  on player_zone_stats (season, player_id, team_id, zone);
 create index player_zone_stats_team_idx
   on player_zone_stats (season, team_id);
 
