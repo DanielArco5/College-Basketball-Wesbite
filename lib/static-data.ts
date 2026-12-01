@@ -18,6 +18,7 @@ import type { Zone } from "./court";
 import type { EfficiencyFile, GameSideLine } from "./efficiency";
 import type { PlayerQuality, QualityFile, TeamQuality } from "./shot-quality-build";
 import { SEASONS, type Season } from "./seasons";
+import type { TendencyFile } from "./tendencies";
 
 export { FINISHED_SEASON, LIVE_SEASON, SEASONS, seasonLabel, type Season } from "./seasons";
 
@@ -225,6 +226,9 @@ export const getPlayerGames = (s: Season, id: number) =>
 
 /** Free throws, possessions and how they end; null for a season exported before they existed. */
 export const getEfficiency = (s: Season) => read<EfficiencyFile | null>(s, "eff.json", null);
+
+/** How each player and team plays, against Division I; null for a season exported before they existed. */
+export const getTendencies = (s: Season) => read<TendencyFile | null>(s, "tend.json", null);
 
 /** Shot-quality ratings; null for a season exported before they existed. */
 export const getQuality = (s: Season) => read<QualityFile | null>(s, "quality.json", null);

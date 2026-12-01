@@ -101,7 +101,7 @@ export default function Efficiency({
                 </tr>
               </thead>
               <tbody>
-                {TRIP_KINDS.filter((k) => eff.trips![k][0] > 0).map((k) => {
+                {TRIP_KINDS.filter((k) => k !== "one_made" && eff.trips![k][0] > 0).map((k) => {
                   const [trips, shots, made] = eff.trips![k];
                   return (
                     <tr key={k}>

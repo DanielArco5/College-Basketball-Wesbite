@@ -58,6 +58,7 @@ import { buildEfficiency, type EfficiencyFile } from "../lib/efficiency";
 import { getScoreboardWire } from "../lib/scoreboard";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
+import { PLAYER_TENDENCIES, buildTendencies, type TendencyFile } from "../lib/tendencies";
 import { LIVE_SEASON, type WireEntry } from "../lib/static-data";
 import { INJURY_DAYS, MAX_INJURIES, MAX_OTHER, orderWire } from "../lib/wire";
 import { fetchSeasonShots } from "./shots";
@@ -375,7 +376,7 @@ async function main() {
   // season without them gets season lines and estimated trips.
   const gameStats = await fetchAll<any>(
     "player_game_stats",
-    "game_id, player_id, team_id, opponent_id, points, fga, fgm, three_m, oreb, turnovers, fta, ftm",
+    "game_id, player_id, team_id, opponent_id, points, fga, fgm, three_m, oreb, dreb, turnovers, fta, ftm",
     (q) => q.eq("season", SEASON).order("game_id").order("player_id")
   );
   const freeThrows = await fetchAll<any>(
@@ -403,7 +404,26 @@ async function main() {
         ? `${freeThrows.length} free throws on record, ${eff.ftRate} of FTA ends a possession`
         : `trips estimated at ${eff.ftRate} of FTA`)
   );
-  writeExplorer(eff, {
+  // ── Tendencies: how each player and team plays, against Division I ──
+  const tend = buildTendencies({ season: SEASON, d1: new Set(teamName.keys()), shots: shotRows, box, gameStats, eff });
+  write(`${OUT}/tend.json`, tend);
+  {
+    const c = tend.checks;
+    const pc = (v: number) => `${(100 * v).toFixed(1)}%`;
+    console.log(
+      `tendencies: ${Object.keys(tend.players).length} players, ${Object.keys(tend.teams).length} teams\n` +
+        `  shot shares off 1 by at most ${c.dietSum.toFixed(4)} (threes ${c.threeSum.toFixed(4)})\n` +
+        `  turnover rate ${pc(c.turnoverRate)}; the efficiency file says ${pc(c.turnoverRateEff)}\n` +
+        `  team offensive rebound rate ${c.orebRange ? c.orebRange.map(pc).join(" / ") + " (low / median / high)" : "not built: no game box scores"}\n` +
+        `  shots: ${c.offenseShots} by D1 teams, ${c.forcedShots} against them, ${c.bothShots} between two of them\n` +
+        `  most players on one percentile point: ${c.lumpiest.map((l) => `${l.key} ${pc(l.share)}`).join(", ")}`
+    );
+    if (c.dietSum > 0.001 || c.threeSum > 0.001) throw new Error("tendencies: shot shares don't sum to 1");
+    if (Math.abs(c.turnoverRate - c.turnoverRateEff) > 0.005) throw new Error("tendencies: turnover rate disagrees with the efficiency file");
+    if (c.orebRange && (c.orebRange[1] < 0.24 || c.orebRange[1] > 0.38)) throw new Error("tendencies: offensive rebound rate out of range");
+  }
+
+  writeExplorer(eff, tend, {
     teams, playerTotals, box, listed, zoneTally, mainTeam,
     pages: new Set(players.map((p) => p.player_id)),
   });
@@ -638,10 +658,13 @@ const EXPLORER_ZONES = [
  *    possessions used x 10,
  *    attempts and makes for each of the eight zones (16 numbers),
  *    putback attempts, makes, points, quick-shot attempts, makes, points,
- *    assisted makes, 1 if he has a page of his own]
+ *    assisted makes, 1 if he has a page of his own,
+ *    then for each of PLAYER_TENDENCIES (lib/tendencies.ts), in order:
+ *    percentile (-1 when he isn't ranked on it), raw rate x 10,000]
  */
 function writeExplorer(
   eff: EfficiencyFile,
+  tend: TendencyFile,
   d: {
     teams: any[]; playerTotals: any[]; box: any[]; listed: any[];
     /** By player, then zone: attempts and makes. */
@@ -719,6 +742,10 @@ function writeExplorer(
       Math.round(line.possessions * 10),
       ...(zones.get(id) ?? new Array(16).fill(0)),
       ...line.plays.putback, ...line.plays.quick, line.assisted, d.pages.has(id) ? 1 : 0,
+      ...PLAYER_TENDENCIES.flatMap((t) => {
+        const v = tend.players[id]?.v[t.key];
+        return v ? [v[1], Math.round(v[0] * 1e4)] : [-1, 0];
+      }),
     ]);
   }
   const file = {

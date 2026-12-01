@@ -46,6 +46,8 @@ type View = {
   min: number | null;
   q: string;
   wide: boolean;
+  /** Tendency percentiles in place of the season columns. */
+  tend: boolean;
   text: Record<string, string[]>;
   range: Record<string, [string, string]>;
 };
@@ -77,6 +79,7 @@ function fromHash(hash: string, fallback: number): View {
     min: min !== null && min !== "" && Number.isFinite(Number(min)) ? Number(min) : null,
     q: p.get("q") ?? "",
     wide: p.get("wide") === "1",
+    tend: p.get("tend") === "1",
     text,
     range,
   };
@@ -93,6 +96,7 @@ function toHash(v: View, newest: number) {
   if (v.dir !== "desc") p.set("dir", v.dir);
   if (v.q) p.set("q", v.q);
   if (v.wide) p.set("wide", "1");
+  if (v.tend) p.set("tend", "1");
   return p.toString();
 }
 
@@ -168,7 +172,13 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
 
   const columns: Column[] = useMemo(() => {
     const plain = (m: Metric): Column => ({ key: m.key, label: m.label, title: m.title, metric: m, type: null });
-    const rest = METRICS.filter((m) => !m.byType).map(plain);
+    if (view.tend) {
+      return [
+        ...METRICS.filter((m) => m.byType && (m.key === "att" || m.key === "pct")).map(plain),
+        ...METRICS.filter((m) => m.tendency).map((m) => ({ ...plain(m), group: "Tendencies: how often, vs D1 (percentile)" })),
+      ];
+    }
+    const rest = METRICS.filter((m) => !m.byType && !m.tendency).map(plain);
     if (!view.wide) return [...METRICS.filter((m) => m.byType).map(plain), ...rest];
     const [att, pct] = [metric("att")!, metric("pct")!];
     return [
@@ -178,7 +188,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
       ]),
       ...rest,
     ];
-  }, [view.wide]);
+  }, [view.wide, view.tend]);
 
   const shown = useMemo(() => {
     const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -310,7 +320,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
           >
             {columns.map((c) => (
               <option key={c.key} value={c.key}>
-                {c.group ? `${c.group}: ${c.split ? "attempts" : "make %"}` : c.key === "att" ? "Attempts" : c.key === "pct" ? `Make % (${type.short})` : c.label}
+                {c.type && c.group ? `${c.group}: ${c.split ? "attempts" : "make %"}` : c.metric.tendency ? `${c.label} (percentile)` : c.key === "att" ? "Attempts" : c.key === "pct" ? `Make % (${type.short})` : c.label}
               </option>
             ))}
           </select>
@@ -331,7 +341,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
             <option value="">Pick a column…</option>
             {METRICS.filter((m) => !(m.key in view.range)).map((m) => (
               <option key={m.key} value={m.key}>
-                {m.byType ? `${m.label} (${type.short})` : m.label}
+                {m.byType ? `${m.label} (${type.short})` : m.tendency ? `${m.label} (percentile)` : m.label}
               </option>
             ))}
           </select>
@@ -345,7 +355,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
             if (!m) return null;
             return (
               <span key={key} className="ex-range" title={m.title}>
-                <strong>{m.byType ? `${m.label} (${type.short})` : m.label}</strong>
+                <strong>{m.byType ? `${m.label} (${type.short})` : m.tendency ? `${m.label} percentile` : m.label}</strong>
                 <input type="number" inputMode="decimal" placeholder="min" value={lo} aria-label={`${m.label} minimum`} onChange={(e) => setRange(key, 0, e.target.value)} />
                 to
                 <input type="number" inputMode="decimal" placeholder="max" value={hi} aria-label={`${m.label} maximum`} onChange={(e) => setRange(key, 1, e.target.value)} />
@@ -374,8 +384,12 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
           )}
         </p>
         <label className="ex-check">
-          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, sort: e.target.checked ? `mm:${type.key}` : "att", dir: "desc" })} />
+          <input type="checkbox" checked={view.wide} onChange={(e) => set({ wide: e.target.checked, tend: false, sort: e.target.checked ? `mm:${type.key}` : "att", dir: "desc" })} />
           Every shot type side by side
+        </label>
+        <label className="ex-check" title="Percentiles against Division I: how often a player does each thing, not how well">
+          <input type="checkbox" checked={view.tend} onChange={(e) => set({ tend: e.target.checked, wide: false, sort: "att", dir: "desc" })} />
+          Tendencies
         </label>
         <button
           type="button"
@@ -417,16 +431,25 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
         </section>
       )}
 
+      {view.tend && shown.length > 0 && (
+        <p className="rank-note">
+          Tendencies describe style, not quality: a 90 means more often than 90% of Division I players with
+          100 or more minutes, and is not a grade. A dash means too few attempts to rank. Rim pressure is a
+          stand-in built from rim attempts, free throws and unassisted finishes, not a count of drives;
+          rebound, steal, block and usage figures are prorated by minutes.
+        </p>
+      )}
+
       {shown.length > 0 && (
         <div className="ratings-scroll">
           <table className="ratings rank-top sq-table ex-table">
             <thead>
-              {view.wide && (
+              {(view.wide || view.tend) && (
                 <tr className="ex-groups">
                   <th colSpan={2} />
                   {groups.map((g, i) => (
                     <th key={i} scope="colgroup" colSpan={g.span} className={g.label ? "ex-group" : undefined}>
-                      {g.label || "Season"}
+                      {g.label || (view.tend ? type.short : "Season")}
                     </th>
                   ))}
                 </tr>
@@ -462,7 +485,7 @@ export default function Explorer({ seasons }: { seasons: ExplorerSeason[] }) {
                     </span>
                   </td>
                   {columns.map((c) => (
-                    <td key={c.key} className={`num${c.split ? " ex-first" : ""}${view.sort === c.key ? " is-sorted" : ""}`}>
+                    <td key={c.key} className={`num${c.split ? " ex-first" : ""}${view.sort === c.key ? " is-sorted" : ""}${c.metric.tendency ? " ex-tend" : ""}`}>
                       {c.split
                         ? c.type!.att(p)
                           ? `${c.type!.made(p)}–${c.type!.att(p) - c.type!.made(p)}`

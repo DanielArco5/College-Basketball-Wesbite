@@ -10,6 +10,8 @@
  * To add a filterable field, add one entry to TEXT_FIELDS or METRICS.
  */
 
+import { PLAYER_TENDENCIES } from "@/lib/tendencies";
+
 /** One row of public/data/<season>/explorer.json (scripts/export-data.ts). */
 export type RawPlayer = (number | string)[];
 
@@ -42,6 +44,8 @@ export type Player = {
   assisted: number;
   /** Whether he has a page of his own to link to. */
   page: boolean;
+  /** For each of PLAYER_TENDENCIES, in order: percentile (-1 unranked), raw rate x 10,000. */
+  tend: number[];
 };
 
 export function decode(r: RawPlayer, teams: Map<number, { school: string; conf: string }>): Player {
@@ -72,6 +76,7 @@ export function decode(r: RawPlayer, teams: Map<number, { school: string; conf: 
     quick: [n(36), n(37), n(38)],
     assisted: n(39),
     page: n(40) === 1,
+    tend: r.slice(41).map(Number),
   };
 }
 
@@ -154,6 +159,10 @@ export type Metric = {
   byType?: boolean;
   /** A total (attempts, makes): the group figure is the sum, not the average. */
   total?: boolean;
+  /** A tendency percentile: how often, against Division I. Not a grade. */
+  tendency?: boolean;
+  /** Its value, when it isn't num over den: null when he isn't ranked on it. */
+  get?: (p: Player) => number | null;
 };
 
 export const METRICS: Metric[] = [
@@ -175,10 +184,23 @@ export const METRICS: Metric[] = [
   { key: "gp", label: "GP", title: "Games played", num: (p) => p.games, places: 0 },
 ];
 
+/** Every tendency as a column: the percentile, so "80 or above" works as a filter. */
+const TENDENCY_METRICS: Metric[] = PLAYER_TENDENCIES.map((t, i) => ({
+  key: `t_${t.key}`,
+  label: t.label,
+  title: `${t.label}: percentile against Division I players with 100+ minutes (${t.of}). How often, not how well.${t.note ? ` ${t.note}` : ""}`,
+  num: (p) => p.tend[2 * i] ?? -1,
+  get: (p) => ((p.tend[2 * i] ?? -1) < 0 ? null : p.tend[2 * i]),
+  places: 0,
+  tendency: true,
+}));
+METRICS.push(...TENDENCY_METRICS);
+
 export const metric = (key: string) => METRICS.find((m) => m.key === key);
 
 /** A metric's value for one player; null when it has nothing to divide by. */
 export function valueOf(m: Metric, p: Player, t: ShotType): number | null {
+  if (m.get) return m.get(p);
   const n = m.num(p, t);
   if (!m.den) return n;
   const d = m.den(p, t);

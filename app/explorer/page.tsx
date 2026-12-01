@@ -36,7 +36,7 @@ function seasons(): ExplorerSeason[] {
           { key: "ft", label: "Free throws", attempts: league.fta, makes: league.ftm, points: league.ftm },
         ],
         trips: league.trips
-          ? TRIP_KINDS.filter((k) => league.trips![k][0] > 0).map((k) => ({
+          ? TRIP_KINDS.filter((k) => k !== "one_made" && league.trips![k][0] > 0).map((k) => ({
               label: TRIP_LABEL[k],
               trips: league.trips![k][0],
               attempts: league.trips![k][1],

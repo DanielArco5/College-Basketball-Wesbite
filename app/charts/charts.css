@@ -1049,3 +1049,48 @@ body:has(.wrap) {
   /* The made/attempted detail goes; the percentage stays. */
   .sav-value { font-size: 0.8rem; max-width: 3.6rem; overflow: hidden; text-overflow: clip; }
 }
+
+/* --- Tendencies: how often, not how well (app/charts/Tendencies.tsx) -- */
+/* One hue throughout. The rating bars are red to green; these must not be. */
+
+.tend { margin: 2.5rem 0 2.25rem; --tend: #6CB4EE; }
+.tend-lede { margin: 0 0 0.8rem; max-width: 46rem; color: var(--ink-dim); font-size: 0.92rem; }
+.tend-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+}
+.tend-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--tend);
+  background: var(--panel);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.tend-table th,
+.tend-table td { padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: left; }
+.tend-table thead th {
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.tend-table tbody th { font-weight: 400; color: var(--ink); }
+.tend-table .num { text-align: right; white-space: nowrap; }
+.tend-bar-head { width: 34%; }
+.tend-bar-head span:last-child { float: right; }
+.tend-bar { width: 34%; }
+.tend-track { display: block; height: 0.55rem; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.tend-fill { display: block; height: 100%; border-radius: 999px; background: var(--tend); }
+.tend-pct { color: var(--tend); font-family: var(--display); font-size: 1.05rem; font-weight: 600; }
+.tend-d1 { color: var(--ink-dim); }
+.tend-note { display: block; margin-top: 0.15rem; color: var(--ink-dim); font-size: 0.76rem; line-height: 1.35; }
+@media (max-width: 520px) {
+  .tend-groups { grid-template-columns: 1fr; }
+  .tend-bar, .tend-bar-head { display: none; }
+}

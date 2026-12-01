@@ -18,6 +18,7 @@ import Efficiency, { type EffView } from "./Efficiency";
 import EntityPicker from "./EntityPicker";
 import GameLog, { versus, type GameRow } from "./GameLog";
 import Sliders, { type SliderSet } from "./Sliders";
+import Tendencies, { type TendencySet } from "./Tendencies";
 import QualityStrip, { type QualityLine } from "./QualityStrip";
 import Roster, { type RosterSeason } from "./Roster";
 import ShotChart, { ZoneLegend, type ZoneStat } from "./ShotChart";
@@ -39,6 +40,8 @@ export type SeasonData = {
   accent: string;
   /** Percentile bars against Division I; null with nothing to rank. */
   sliders: SliderSet | null;
+  /** How often, against Division I: style, not quality. */
+  tendencies: TendencySet | null;
   /** Shot-quality rating for this season; null without enough shots. */
   quality: QualityLine | null;
   /** Free throws and points per possession; null without box scores. */
@@ -429,6 +432,8 @@ export default function ChartView({
       {cur.sliders && <Sliders set={cur.sliders} seasonLabel={cur.label} side={side} />}
 
       {cur.quality && <QualityStrip line={cur.quality} seasonLabel={cur.label} live={cur.live} />}
+
+      {cur.tendencies && !game && <Tendencies set={cur.tendencies} seasonLabel={cur.label} />}
 
       {cur.eff && !game && <Efficiency eff={cur.eff} mode={mode} side={side} seasonLabel={cur.label} />}
 

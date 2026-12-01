@@ -20,6 +20,7 @@ import {
   getTeamShooters,
   getTeamTotals,
   getTeamZones,
+  getTendencies,
   playerIds,
   seasonLabel,
   seasonsFor,
@@ -33,6 +34,8 @@ import type { EffView } from "./Efficiency";
 import type { GameRow } from "./GameLog";
 import type { QualityLine } from "./QualityStrip";
 import { playerSliders, teamSliders } from "./percentiles";
+import { GROUP_LABEL, PLAYER_TENDENCIES, TEAM_TENDENCIES, show, type Group, type Score, type Tendency } from "@/lib/tendencies";
+import type { TendencySet } from "./Tendencies";
 import type { RosterPlayer, RosterSeason, RosterStats } from "./Roster";
 
 /**
@@ -116,6 +119,75 @@ function teamQuality(s: Season, id: number, side: "offense" | "defense"): Qualit
     of: file.teams.length,
     minAttempts: 0,
     added: null,
+  };
+}
+
+/** The rows of a Tendencies block, grouped as the page reads. */
+function tendencyGroups(
+  list: Tendency[],
+  groups: Group[],
+  mine: Record<string, Score>,
+  league: Record<string, number>,
+): TendencySet["groups"] {
+  return groups
+    .map((g) => ({
+      label: GROUP_LABEL[g],
+      rows: list.flatMap((t) => {
+        const v = mine[t.key];
+        if (t.group !== g || !v) return [];
+        const composite = t.key === "pressure";
+        return [{
+          label: t.label,
+          pct: v[1],
+          raw: composite ? "" : show(t, v[0]),
+          d1: composite || league[t.key] == null ? "" : show(t, league[t.key]),
+          of: t.of,
+          note: t.note ?? null,
+        }];
+      }),
+    }))
+    .filter((g) => g.rows.length);
+}
+
+function playerTendencies(s: Season, id: number): TendencySet | null {
+  const file = getTendencies(s);
+  const p = file?.players[id];
+  if (!file || !p) return null;
+  const groups = tendencyGroups(PLAYER_TENDENCIES, ["diet", "creation", "profile"], p.v, file.league.player);
+  if (!groups.length) return null;
+  const n = (v: number) => Math.round(v).toLocaleString("en-US");
+  return {
+    groups,
+    counts: `${n(p.fga)} FGA · ${n(p.fgm)} FGM · ${n(p.minutes)} minutes · ${p.games} games`,
+    against: "Division I players with 100 or more minutes",
+    notes: [
+      "Each rate is pulled toward the Division I rate before it is ranked, more so on few attempts, so the percentile and the rate beside it can disagree for a small sample. A row is left out until he has enough attempts for it.",
+      ...(p.v.pressure
+        ? ["Rim pressure is not a count of drives: nothing in the data records one. It reads a back-to-the-basket scorer as an attacker, misses the guard who drives to pass, and, since assists are only recorded on makes, says least about players who get to the rim and miss."]
+        : []),
+    ],
+  };
+}
+
+function teamTendencies(s: Season, id: number, side: "offense" | "defense"): TendencySet | null {
+  const file = getTendencies(s);
+  const t = file?.teams[id];
+  if (!file || !t) return null;
+  const groups = tendencyGroups(
+    TEAM_TENDENCIES,
+    side === "defense" ? ["forced"] : ["diet", "profile", "creation"],
+    t.v,
+    file.league.team,
+  );
+  if (!groups.length) return null;
+  return {
+    groups,
+    counts: `${t.games} games`,
+    against: "Division I teams",
+    notes:
+      side === "defense"
+        ? [`Not opponent-adjusted: these are what ${t.games} opponents did against this team, and a schedule of three-happy teams will look like a defense that gives up threes.`]
+        : ["Rebound and turnover figures come from players' box-score lines, which leave out rebounds and turnovers credited to the team."],
   };
 }
 
@@ -238,6 +310,7 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       sub: team ? { label: team.school, href: `/team/${team.id}#${s}` } : null,
       accent: accentFor(team),
       sliders: playerSliders(s, id),
+      tendencies: playerTendencies(s, id),
       quality: playerQuality(s, id),
       eff: effView(s, getEfficiency(s)?.players[id]),
       games: gamesForPlayer(s, id),
@@ -281,6 +354,7 @@ export function teamPage(
       sub: conference ? { label: conference, href: `/rankings/conferences#${slug(conference)}` } : null,
       accent: accentFor(team),
       sliders: teamSliders(s, id, side),
+      tendencies: teamTendencies(s, id, side),
       quality: teamQuality(s, id, side),
       eff: effView(s, getEfficiency(s)?.teams[id]?.[side]),
       games: gamesFor(s, id, side),

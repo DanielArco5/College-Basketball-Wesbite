@@ -232,7 +232,7 @@
 .ex-table thead tr:last-child th:nth-child(2) { z-index: 3; background: #2A211A; }
 .ex-table tbody tr:nth-child(even) td:nth-child(2) { background: #1E1915; }
 .ex-table .ex-groups th {
-  text-align: center;
+  text-align: left;
   font-family: "Barlow Condensed", system-ui, sans-serif;
   font-size: 0.85rem;
   letter-spacing: 0.05em;
@@ -248,3 +248,6 @@
   .ex-multi summary { width: 100%; }
   .ex-tools .ex-narrow input { width: 100%; }
 }
+
+/* Tendency percentiles: one cool hue, never the ratings' red and green. */
+.ex-table td.ex-tend { color: #6CB4EE; }
