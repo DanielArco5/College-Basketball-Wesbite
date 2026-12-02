@@ -1,4 +1,5 @@
 ---
+draft: true
 title: The defensive shot chart colors by where, not by how well
 date: 2026-12-01
 order: 8

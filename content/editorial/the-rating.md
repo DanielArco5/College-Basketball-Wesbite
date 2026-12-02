@@ -14,7 +14,7 @@ The useful property is that the difference between two ratings is a prediction. 
 
 So a rating gap is a point spread, and you can check the site against reality every night. That is the whole purpose of expressing it this way rather than as an opaque 0 to 100 score. A number you can falsify is worth more than a number you cannot.
 
-Home court is not in the rating. It is a neutral-floor figure, so add roughly three points for the home team before comparing to a real game.
+Home court is not in the rating. It is a neutral-floor figure, so add roughly four points for the home team before comparing to a real game.
 
 The rating itself is a blend. One part is a model fitted to predict actual game outcomes, taking in shot quality on both ends, second-chance opportunities, the turnover battle, and on-floor impact, all adjusted for opponent and location. The other part credits wins and penalizes losses, and its influence grows as the season goes on. Preseason expectations are in there too at the start, and they fade with every game played, which is why no single night swings the list.
 

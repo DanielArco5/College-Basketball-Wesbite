@@ -1,4 +1,5 @@
 ---
+draft: true
 title: Why a 75% shooter is not a 75% shooter
 date: 2026-12-01
 order: 5

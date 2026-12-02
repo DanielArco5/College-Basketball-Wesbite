@@ -1,5 +1,4 @@
 ---
-draft: true
 title: The best shot in college basketball is two free throws
 date: 2026-12-01
 author: CBB
