@@ -18,6 +18,11 @@ export default function EditorialPage() {
         <p className="rank-lede">
           Articles on college basketball: what the numbers on this site say, and what they don&rsquo;t.
         </p>
+        <p className="rank-lede">
+          Each piece in the series below takes one statistic, says what it answers, shows it working on a real
+          player or team, and then says what it cannot tell you. Figures are from this site&rsquo;s own data
+          through the end of November of the 2026-27 season unless noted. Last season means 2025-26.
+        </p>
       </header>
       {articles.length === 0 ? (
         <p className="rank-note">Nothing published yet.</p>

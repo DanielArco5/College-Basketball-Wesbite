@@ -10,6 +10,7 @@
  *     date: 2026-12-01
  *     author: Daniel
  *     summary: One or two sentences for the list page and link previews.
+ *     order: 2        (optional: place among pieces dated the same day)
  *     ---
  *
  *     The article, in Markdown.
@@ -33,6 +34,8 @@ export type Article = {
   summary: string;
   html: string;
   minutes: number;
+  /** Place within a series published on one day; lower comes first. */
+  order: number;
 };
 
 let cache: Article[] | null = null;
@@ -62,10 +65,11 @@ export function getArticles(): Article[] {
       author: head.author || null,
       summary: head.summary ?? "",
       html: marked.parse(body, { async: false }),
+      order: Number(head.order) || 0,
       minutes: Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 230)),
     });
   }
-  cache = out.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  cache = out.sort((a, b) => b.date.localeCompare(a.date) || a.order - b.order || a.title.localeCompare(b.title));
   return cache;
 }
 

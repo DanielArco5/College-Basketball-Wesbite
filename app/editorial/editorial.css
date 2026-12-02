@@ -100,3 +100,12 @@
 .ed-body hr { margin: 2rem 0; border: 0; border-top: 1px solid #2E2620; }
 .ed-back { margin: 2.5rem 0 0; }
 .ed-back a { color: var(--ink-dim); }
+
+.ed-formula {
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--accent-warm);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.95rem;
+  overflow-x: auto;
+}
