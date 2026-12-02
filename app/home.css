@@ -1,4 +1,4 @@
-/* Home page. Palette and ticker styles live in site-chrome.css. */
+/* Home page. Palette lives in site-chrome.css. */
 
 .home {
   /* Auto side margins stop a flex item stretching; without an explicit
@@ -215,19 +215,6 @@
 
 .home-more:hover,
 .home-intro a:hover { border-bottom-color: var(--ink); }
-
-.home-wire li {
-  padding: 0.55rem 0;
-  border-top: 1px solid #2E2620;
-  line-height: 1.45;
-}
-
-.home-wire .wire-kind {
-  display: block;
-  margin: 0 0 0.1rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  text-transform: capitalize;
-}
 
 .home-confs {
   columns: 15rem;

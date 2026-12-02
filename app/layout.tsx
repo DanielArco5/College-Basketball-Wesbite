@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 // Phone browser chrome (Safari's top bar, Android's status bar) matches
-// the ticker instead of flashing white above a dark page.
+// the page instead of flashing white above a dark page.
 export const viewport: Viewport = {
   themeColor: "#0E0B09",
   colorScheme: "dark",
@@ -35,8 +35,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      // SiteChrome's inline script sets data-wire before React hydrates.
-      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         <SiteChrome />

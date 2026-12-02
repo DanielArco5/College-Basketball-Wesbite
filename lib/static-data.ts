@@ -152,16 +152,6 @@ export type RosterRow = {
   position: string | null;
 };
 
-export type WireEntry = {
-  id: number | string;
-  kind: "transfer" | "commitment" | "injury" | "note" | "score" | "live" | "scorer";
-  headline: string;
-  url: string | null;
-  published_at: string;
-  source?: string | null;
-};
-
-
 /** A hand pick from top25_overrides. */
 export type Override = { school: string; rank: number; note: string | null; created_at?: string };
 
@@ -191,7 +181,6 @@ export type Meta = {
 export const getTeams = (s: Season) => read<Team[]>(s, "teams.json", []);
 export const getPlayers = (s: Season) => read<PickerPlayer[]>(s, "players.json", []);
 export const getRatings = (s: Season) => read<RatingsFile | null>(s, "ratings.json", null);
-export const getWire = (s: Season) => read<WireEntry[]>(s, "wire.json", []);
 export const getMeta = (s: Season) => read<Meta | null>(s, "meta.json", null);
 
 /** One game on a team's schedule, as the export wrote it. */

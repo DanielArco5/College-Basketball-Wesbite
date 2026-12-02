@@ -1,6 +1,6 @@
 /**
  * Final scores of every 2026-27 Division I game, from ESPN's public
- * scoreboard (the JSON the ticker reads). No API calls against CBBD.
+ * scoreboard. No API calls against CBBD.
  *
  *   npx tsx --env-file=.env.local scripts/game-results.ts [--no-save]
  *

@@ -31,11 +31,9 @@
  * Live season only:
  *   data/<season>/ratings.json           the blended Top 25: newest row of
  *                                        formula_snapshots, plus hand picks
- *   data/<season>/wire.json              Live Wire, in display order
  *
  * Served to the browser as-is, fetched on demand:
  *   public/data/<season>/picker.json           names for the search box
- *   public/data/<season>/wire.json             the ticker (live season only)
  *   public/data/<season>/shots/players-<teamId>.json a team's players' shots,
  *                                                    keyed by player id; each is
  *                                                    [x, y, made, value x 100, game id]
@@ -55,12 +53,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { conferenceOf } from "../lib/conferences";
 import { zoneOf } from "../lib/court";
 import { buildEfficiency, type EfficiencyFile } from "../lib/efficiency";
-import { getScoreboardWire } from "../lib/scoreboard";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
 import { PLAYER_TENDENCIES, buildTendencies, type TendencyFile } from "../lib/tendencies";
-import { LIVE_SEASON, type WireEntry } from "../lib/static-data";
-import { INJURY_DAYS, MAX_INJURIES, MAX_OTHER, orderWire } from "../lib/wire";
+import { LIVE_SEASON } from "../lib/static-data";
 import { fetchSeasonShots } from "./shots";
 
 const SEASON = Number(process.env.EXPORT_SEASON ?? 2026);
@@ -234,10 +230,9 @@ async function main() {
   );
   console.log(`box seasons: ${box.length}, roster rows: ${listed.length}`);
 
-  // ── Live season only: rankings, wire ─────────────────────────────
+  // ── Live season only: rankings ───────────────────────────────────
   if (SEASON === LIVE_SEASON) {
     await exportRanking();
-    await exportWire();
   }
 
   // ── Zone stats, bulk then grouped ────────────────────────────────
@@ -791,40 +786,6 @@ async function exportRanking() {
   console.log(
     `ratings: snapshot of ${snap.day}, ${snap.data?.rows?.length ?? 0} teams, ${(overrides ?? []).length} hand picks`
   );
-}
-
-/** Live Wire in display order: scores, the week's injuries, the rest. */
-async function exportWire() {
-  const since = new Date(Date.now() - INJURY_DAYS * 86_400_000).toISOString();
-  const columns = "id, kind, headline, url, published_at, source";
-  const [games, injuries, latest] = await Promise.all([
-    getScoreboardWire(),
-    db
-      .from("live_wire_entries")
-      .select(columns)
-      .eq("is_live", true)
-      .eq("kind", "injury")
-      .gte("published_at", since)
-      .order("published_at", { ascending: false })
-      .limit(20),
-    db
-      .from("live_wire_entries")
-      .select(columns)
-      .eq("is_live", true)
-      .order("published_at", { ascending: false })
-      .limit(MAX_INJURIES + MAX_OTHER),
-  ]);
-  if (latest.error) throw new Error(`live_wire_entries: ${latest.error.message}`);
-  const wire = orderWire(
-    games,
-    (injuries.data ?? []) as WireEntry[],
-    (latest.data ?? []) as WireEntry[]
-  );
-  write(`${OUT}/wire.json`, wire);
-  // The ticker on every page fetches this copy; the build reads the other
-  // for the home page's Live Wire tab.
-  write(`${PUB}/wire.json`, wire);
-  console.log(`wire: ${wire.length} items, ${games.length} from the scoreboard`);
 }
 
 main().catch((e) => {

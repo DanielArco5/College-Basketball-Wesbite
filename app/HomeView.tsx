@@ -1,9 +1,7 @@
 import Link from "@/app/Link";
 import { getRanking, type Ranking } from "@/lib/rankings";
 import { FINISHED_SEASON, LIVE_SEASON, getMeta, getTeams } from "@/lib/static-data";
-import { getWire } from "@/lib/wire";
 import LegacyRedirect from "./LegacyRedirect";
-import type { WireEntry } from "./LiveWire";
 import { FormulaMethod, FormulaRanking } from "./rankings/Formula";
 import { AllTeamsSection, ConferencesSection } from "./rankings/sections";
 import { LogoMark } from "./Logo";
@@ -12,7 +10,7 @@ import "./rankings/rankings.css";
 
 /**
  * One tab per section. Tabs are links, not client state: each has its own
- * path (/top25, /wire, ...), so a tab can be bookmarked or shared and the
+ * path (/top25, /all, ...), so a tab can be bookmarked or shared and the
  * back button behaves. app/page.tsx renders the overview and
  * app/[tab]/page.tsx the rest.
  */
@@ -22,7 +20,6 @@ export const TABS = [
   { key: "all", label: "All teams" },
   { key: "conferences", label: "Conferences" },
   { key: "shots", label: "Shot charts" },
-  { key: "wire", label: "Live Wire" },
   { key: "method", label: "How it works" },
 ] as const;
 
@@ -83,9 +80,7 @@ export default async function HomeView({ tab }: { tab: TabKey }) {
           </p>
           <p>
             Alongside it are a shot chart for every team and player, this
-            season and last, and Live Wire, the day&rsquo;s college basketball
-            news from ESPN and CBS Sports, running across the top of every
-            page.
+            season and last.
           </p>
         </div>
         <p className="home-actions">
@@ -151,7 +146,6 @@ export default async function HomeView({ tab }: { tab: TabKey }) {
           </section>
         )}
         {tab === "shots" && <ShotCharts />}
-        {tab === "wire" && <Wire />}
         {tab === "method" && <Method ranking={ranking} />}
       </div>
 
@@ -278,65 +272,6 @@ function ShotCharts() {
           </section>
         ))}
       </div>
-    </section>
-  );
-}
-
-// ── Live Wire ─────────────────────────────────────────────────────────
-
-const KIND_LABEL: Record<WireEntry["kind"], string> = {
-  transfer: "Transfer",
-  commitment: "Commit",
-  injury: "Injury",
-  note: "Note",
-  live: "Live",
-  score: "Final",
-  scorer: "Top scorer",
-};
-
-function Wire() {
-  // Score headlines arrive with ESPN's poll ranks ("No. 3 Florida 84, ...").
-  // Those stay in the ticker; on this page the only ranking is ours.
-  const entries = getWire().map((e) =>
-    e.kind === "score" ? { ...e, headline: e.headline.replace(/\bNo\. \d+ /g, "") } : e,
-  );
-
-  return (
-    <section>
-      <h2 className="home-h2">Live Wire</h2>
-      <p className="home-intro">
-        The day&rsquo;s biggest final scores and scoring nights first, then
-        the past week&rsquo;s injuries, then the rest of the news: headlines
-        from ESPN and CBS Sports, plus notes of our own, refreshed each
-        time the site is rebuilt. The same items scroll across the top of every page, and you can
-        hide that bar with the button at its right edge.
-      </p>
-      {entries.length === 0 ? (
-        <p className="home-empty">Nothing posted yet.</p>
-      ) : (
-        <ul className="home-wire">
-          {entries.map((e) => (
-            <li key={e.id}>
-              <span className={`wire-kind k-${e.kind}`}>
-                {KIND_LABEL[e.kind]} ·{" "}
-                {new Date(e.published_at).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  timeZone: "America/New_York",
-                })}
-                {e.source && <> · {e.source}</>}
-              </span>
-              {e.url ? (
-                <a href={e.url} target="_blank" rel="noopener noreferrer">
-                  {e.headline}
-                </a>
-              ) : (
-                e.headline
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

@@ -4,7 +4,7 @@ import HomeView, { TABS } from "../HomeView";
 
 /**
  * The home page's other tabs, each at its own path: /top25, /all,
- * /conferences, /shots, /wire and /method. They used to be
+ * /conferences, /shots and /method. They used to be
  * /?tab=top25 and so on; a static site has no query string to read.
  */
 export function generateStaticParams() {

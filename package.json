@@ -14,7 +14,6 @@
     "rank": "tsx --env-file=.env.local scripts/project-2027.ts",
     "backfill-free-throws": "tsx --env-file=.env.local scripts/backfill-free-throws.ts",
     "update-shots": "tsx --env-file=.env.local scripts/update-shots.ts",
-    "fetch-news": "tsx --env-file=.env.local scripts/fetch-news.ts",
     "player-stats": "tsx --env-file=.env.local scripts/player-stats.ts",
     "results": "tsx --env-file=.env.local scripts/game-results.ts",
     "game-logs": "tsx --env-file=.env.local scripts/game-logs.ts",

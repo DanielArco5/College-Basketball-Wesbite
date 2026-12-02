@@ -1,6 +1,6 @@
-# Shot charts, the Top 25 and Live Wire news every hour through game time.
+# Shot charts and the Top 25 every hour through game time.
 #
-#   Every run:  today's games finished so far, Live Wire news, NCAA
+#   Every run:  today's games finished so far, NCAA
 #               stats, final scores, the re-rank, and any X post that's
 #               due. One API call.
 #   Once a day: the first run after 3 a.m. Eastern also re-checks
@@ -92,12 +92,6 @@ jobs:
       - name: What's due
         id: due
         run: npx tsx --env-file=.env.local scripts/due.ts ${{ inputs.mode == 'all' && '--force' || '' }}
-
-      # Every run, first, since it's quick; free. news.yml also runs it
-      # overnight, whenever GitHub gets round to its 3-hour schedule.
-      - name: Live Wire news
-        if: ${{ !cancelled() }}
-        run: npm run fetch-news
 
       # One API call for today's games; once a day, one more to re-check
       # yesterday's. The summaries are refreshed in the last step.

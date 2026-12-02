@@ -6,10 +6,8 @@ Most of it updates itself. This is what you do by hand, and where.
 
 | What | When | Where to check |
 |---|---|---|
-| Live Wire news (ESPN, CBS Sports) | Every 3 hours | GitHub → Actions → **Live Wire news** |
 | Shot charts and Top 25: today's finished games | Several times a day (scheduled hourly; GitHub runs about 4) | GitHub → Actions → **Daily update** |
 | Box scores, player stats, yesterday's late games | Once a day, in the first run after 3 a.m. ET; retried by the next run if it fails | GitHub → Actions → **Daily update** |
-| Scores and top scorers in the ticker | Live, every 2 minutes | Nothing to do |
 | X posts: yesterday's hot and cold shooters | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
 | X posts: the day's team shot chart (a team that played yesterday) | Once a day, first run after noon ET | Same |
 
@@ -59,18 +57,6 @@ Supabase → **Table Editor** → `top25_overrides` → **Insert row**:
 
 It shows on the site within 5 minutes. To undo, uncheck `is_active` or
 delete the row. Teams you don't pin keep the formula's daily order.
-
-## Post your own Live Wire item
-
-Supabase → **Table Editor** → `live_wire_entries` → **Insert row**:
-
-- `kind`: `injury`, `transfer`, `commitment` or `note`
-- `headline`: one line
-- `url`: link to the source (optional)
-- `is_live`: check it, or it stays a hidden draft
-
-Injuries from the past week run right after the scores, so a big injury
-gets seen. To pull a bad auto-fetched headline, uncheck its `is_live`.
 
 ## The X (Twitter) account
 
