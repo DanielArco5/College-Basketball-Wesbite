@@ -49,6 +49,8 @@ export async function postWithImages(
   pngs: Buffer[],
   /** One description per image, for screen readers. A failure to set one doesn't stop the post. */
   alts: string[] = [],
+  /** Post it as a reply under this post id. */
+  replyTo?: string,
 ) {
   const mediaIds: string[] = [];
   for (const png of pngs) {
@@ -70,6 +72,7 @@ export async function postWithImages(
   const post = await call<{ data?: { id?: string } }>(creds, `${API}/tweets`, {
     text,
     media: { media_ids: mediaIds },
+    ...(replyTo ? { reply: { in_reply_to_tweet_id: replyTo } } : {}),
   });
   if (!post.data?.id) throw new Error(`X returned no post id: ${JSON.stringify(post)}`);
   return post.data.id;
