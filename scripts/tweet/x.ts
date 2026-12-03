@@ -43,7 +43,13 @@ export function xCredentials(): XCredentials | { missing: string[] } {
 }
 
 /** Upload the PNGs (up to four) and post them with `text`. Returns the new post's id. */
-export async function postWithImages(creds: XCredentials, text: string, pngs: Buffer[]) {
+export async function postWithImages(
+  creds: XCredentials,
+  text: string,
+  pngs: Buffer[],
+  /** One description per image, for screen readers. A failure to set one doesn't stop the post. */
+  alts: string[] = [],
+) {
   const mediaIds: string[] = [];
   for (const png of pngs) {
     const upload = await call<{ data?: { id?: string } }>(creds, `${API}/media/upload`, {
@@ -53,6 +59,12 @@ export async function postWithImages(creds: XCredentials, text: string, pngs: Bu
     const mediaId = upload.data?.id;
     if (!mediaId) throw new Error(`X accepted the image but returned no media id: ${JSON.stringify(upload)}`);
     mediaIds.push(mediaId);
+    const alt = alts[mediaIds.length - 1];
+    if (alt) {
+      await call(creds, `${API}/media/metadata`, { id: mediaId, metadata: { alt_text: { text: alt.slice(0, 1000) } } }).catch(
+        (err) => console.error(`Alt text not set: ${err instanceof Error ? err.message : err}`),
+      );
+    }
   }
 
   const post = await call<{ data?: { id?: string } }>(creds, `${API}/tweets`, {
@@ -60,6 +72,16 @@ export async function postWithImages(creds: XCredentials, text: string, pngs: Bu
     media: { media_ids: mediaIds },
   });
   if (!post.data?.id) throw new Error(`X returned no post id: ${JSON.stringify(post)}`);
+  return post.data.id;
+}
+
+/** A text reply under one of our own posts: where the link goes, so the post itself carries none. */
+export async function reply(creds: XCredentials, to: string, text: string) {
+  const post = await call<{ data?: { id?: string } }>(creds, `${API}/tweets`, {
+    text,
+    reply: { in_reply_to_tweet_id: to },
+  });
+  if (!post.data?.id) throw new Error(`X returned no post id for the reply: ${JSON.stringify(post)}`);
   return post.data.id;
 }
 

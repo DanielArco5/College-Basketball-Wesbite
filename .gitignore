@@ -50,3 +50,8 @@ next-env.d.ts
 # Tweet previews from `npm run tweet` without --post. Not in out/: the
 # static build clears that folder.
 /tweet-previews/
+
+# the X bot's approval queue: the post awaiting a yes, and the last run's log
+/tweet-queue/pending.*
+/tweet-queue/backup.png
+/tweet-queue/log.txt

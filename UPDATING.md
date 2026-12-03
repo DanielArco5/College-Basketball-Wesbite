@@ -89,6 +89,25 @@ npm run tweet -- week                        # shooter of the week (posts itself
 npm run tweet -- movers                      # biggest movers in the rankings (Mondays)
 npm run tweet -- chart --team "Alabama"      # a team's season chart, by hand only
 ```
+### The nightly find
+
+Instead of the same post every day, this looks through last night's games
+for the most unusual thing (a player scoring far more than his shots were
+worth, a defense that pushed a team into an odd set of shots) and puts
+forward one post. Nothing goes out until you approve it.
+
+```
+npm run tweet -- find              # pick one and queue it; posts nothing
+open tweet-queue/pending.png       # look at the image; the caption is in pending.json
+npm run tweet -- find --approve    # post it, then reply to it with the link
+npm run tweet -- find --skip       # or throw it away
+```
+
+`tweet-queue/log.txt` lists everything it considered and why each was
+passed over. To stop all of it, create an empty file named
+`tweet-queue/PAUSED`; delete the file to resume. Some nights nothing is
+unusual enough and it queues nothing; that is on purpose.
+
 
 Each daily post is three images: the list, then the game shot chart of
 the hottest and of the coldest. Add `--post` to send one by hand. To

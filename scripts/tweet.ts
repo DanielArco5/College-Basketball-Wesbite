@@ -33,7 +33,8 @@
  */
 
 import { midRangePost } from "./tweet/finding";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { findPost, type Candidate, type Posted } from "./tweet/find";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { toPng } from "./tweet/render";
@@ -41,7 +42,7 @@ import { easternDay } from "./tweet/day";
 import { moversPost } from "./tweet/movers";
 import { shootersPost, teamsPost, weekPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
-import { postWithImages, xCredentials, xLength } from "./tweet/x";
+import { postWithImages, reply, xCredentials, xLength } from "./tweet/x";
 import { zonesPost } from "./tweet/zones";
 
 const SEASON = 2027;
@@ -74,6 +75,7 @@ async function main() {
     console.log(post.summary);
     await send(`finding-${easternDay(new Date())}`, post.text, post.svgs);
   }
+  else if (kind === "find") await (flag("--approve") ? approveFind() : flag("--skip") ? skipFind() : find(option("--date") ?? easternDay(daysAgo(1))));
   else if (kind === "auto") await auto();
   else {
     console.error("Usage: npm run tweet -- shooters|teams|zones|week|movers|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
@@ -234,6 +236,79 @@ async function send(name: string, text: string, svgs: string[]) {
   const id = await postWithImages(creds, text, pngs);
   console.log(`\n${text}\n\nPosted: https://x.com/i/status/${id}`);
   return true;
+}
+
+// ── The nightly find (scripts/tweet/find.ts) ───────────────────────────
+//
+//   npm run tweet -- find              pick last night's find and queue it for approval
+//   npm run tweet -- find --approve    post what's queued: image and caption, then the link as a reply
+//   npm run tweet -- find --skip       drop what's queued without posting
+//
+// Nothing is posted until it is approved. The queue is tweet-queue/:
+// pending.json and pending.png are the post awaiting a yes, history.json
+// is what has gone out (it feeds the no-repeat rules), log.txt is every
+// candidate the last run looked at and why it passed each over.
+
+const QUEUE = join(process.cwd(), "tweet-queue");
+type Pending = Omit<Candidate, "svg"> & { day: string; backup: string | null };
+
+function history(): Posted[] {
+  const file = join(QUEUE, "history.json");
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Posted[]) : [];
+}
+
+async function find(day: string) {
+  // Never from stale data: last night's games must all be in.
+  if (day === easternDay(daysAgo(1)) && (await checkpoint("daily:morning")) !== easternDay(new Date())) {
+    return console.log("find: last night's import hasn't finished (daily:morning isn't today's). Nothing queued.");
+  }
+  if (existsSync(join(QUEUE, "PAUSED"))) return console.log("find: posting is paused (tweet-queue/PAUSED exists). Nothing queued.");
+  const found = await findPost(db, SEASON, day, history());
+  mkdirSync(QUEUE, { recursive: true });
+  writeFileSync(join(QUEUE, "log.txt"), found.log.join("\n") + "\n");
+  console.log(found.log.join("\n"));
+  for (const f of ["pending.json", "pending.png", "backup.png"]) rmSync(join(QUEUE, f), { force: true });
+  if (!found.pick) return;
+  const { svg, ...rest } = found.pick;
+  const length = xLength(rest.text);
+  if (length > 280) throw new Error(`Post is ${length} characters; X allows 280:\n${rest.text}`);
+  writeFileSync(join(QUEUE, "pending.png"), toPng(svg));
+  if (found.backup) writeFileSync(join(QUEUE, "backup.png"), toPng(found.backup.svg));
+  const pending: Pending = { ...rest, day, backup: found.backup?.label ?? null };
+  writeFileSync(join(QUEUE, "pending.json"), JSON.stringify(pending, null, 2) + "\n");
+  console.log(`\n${rest.text}\n\nReply: ${rest.link}\nAlt: ${rest.alt}\n\n(${length}/280) Queued for approval, nothing posted. Image: tweet-queue/pending.png`);
+}
+
+async function approveFind() {
+  const file = join(QUEUE, "pending.json");
+  if (!existsSync(file)) return console.log("find: nothing is queued.");
+  if (existsSync(join(QUEUE, "PAUSED"))) return console.log("find: posting is paused (tweet-queue/PAUSED exists).");
+  const p = JSON.parse(readFileSync(file, "utf8")) as Pending;
+  const log = history();
+  const today = easternDay(new Date());
+  if (log.some((h) => h.day === p.day && h.detector === p.detector && h.teamId === p.teamId && h.playerId === p.playerId)) {
+    return console.log("find: this one has already been posted.");
+  }
+  // One find a day, at most.
+  if (log.some((h) => h.posted === today)) return console.log("find: one has already gone out today.");
+  const creds = xCredentials();
+  if ("missing" in creds) throw new Error(`Can't post: ${creds.missing.join(", ")} not set.`);
+  const id = await postWithImages(creds, p.text, [readFileSync(join(QUEUE, "pending.png"))], [p.alt]);
+  console.log(`\n${p.text}\n\nPosted: https://x.com/i/status/${id}`);
+  // Recorded before the reply, so a failed reply can't lead to a second post.
+  log.push({ day: p.day, detector: p.detector, teamId: p.teamId, playerId: p.playerId, score: p.score, posted: today, id });
+  writeFileSync(join(QUEUE, "history.json"), JSON.stringify(log, null, 2) + "\n");
+  for (const f of ["pending.json", "pending.png", "backup.png"]) rmSync(join(QUEUE, f), { force: true });
+  try {
+    console.log(`Link reply: https://x.com/i/status/${await reply(creds, id, p.link)}`);
+  } catch (err) {
+    console.error(`The post is up but the link reply failed: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
+function skipFind() {
+  for (const f of ["pending.json", "pending.png", "backup.png"]) rmSync(join(QUEUE, f), { force: true });
+  console.log("find: queue cleared, nothing posted.");
 }
 
 // ── What's been posted (ingest_checkpoints) ────────────────────────────
