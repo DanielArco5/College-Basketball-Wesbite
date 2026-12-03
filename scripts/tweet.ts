@@ -32,6 +32,7 @@
  * CollegeBasketballData calls.
  */
 
+import { midRangePost } from "./tweet/finding";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -67,6 +68,12 @@ async function main() {
   }
   else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
+  else if (kind === "finding") {
+    // By hand only: a one-off finding from the exported data.
+    const post = midRangePost(SEASON);
+    console.log(post.summary);
+    await send(`finding-${easternDay(new Date())}`, post.text, post.svgs);
+  }
   else if (kind === "auto") await auto();
   else {
     console.error("Usage: npm run tweet -- shooters|teams|zones|week|movers|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
