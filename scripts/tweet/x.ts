@@ -184,3 +184,17 @@ export function xLength(text: string) {
   }
   return n;
 }
+
+/** Take down one of our own posts. It cannot be brought back. */
+export async function deletePost(creds: XCredentials, id: string) {
+  const url = `${API}/tweets/${id}`;
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      Authorization: isOAuth2(creds.accessToken) ? `Bearer ${creds.accessToken}` : authHeader(creds, "DELETE", url),
+    },
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`X delete ${id} ${res.status}: ${text.slice(0, 300)}`);
+  return (JSON.parse(text) as { data?: { deleted?: boolean } }).data?.deleted === true;
+}
