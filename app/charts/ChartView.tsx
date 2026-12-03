@@ -46,6 +46,8 @@ export type SeasonData = {
   quality: QualityLine | null;
   /** Free throws and points per possession; null without box scores. */
   eff: EffView | null;
+  /** A player's usage rate, 0 to 1; null for a team or under 100 minutes. */
+  usage: number | null;
   /** The static file of this season's shot locations, as [x, y, made, value x 100]. */
   shotsUrl: string;
   /** Set when that file holds several players' shots: this one's key in it. */
@@ -224,6 +226,12 @@ export default function ChartView({
               {" "}
               · {cur.eff.ppp.toFixed(2)} points per possession{" "}
               {mode === "player" ? "used" : side === "defense" ? "allowed" : ""}
+            </>
+          )}
+          {cur.usage != null && (
+            <>
+              {" "}
+              · <span title="The share of his team's possessions he used while on the floor. Shown from 100 minutes played.">{(100 * cur.usage).toFixed(1)}% usage</span>
             </>
           )}
         </p>

@@ -251,6 +251,18 @@ const totalsFile = (s: Season) =>
 /** Division I as a whole, for the averages beside each figure. */
 export const getLeagueTotals = (s: Season) => totalsFile(s).league;
 
+/** Division I two-point jumpers that season, summed over every team's offense. */
+export function getLeagueJumpers(s: Season): { jumper_attempts: number; jumper_makes: number } {
+  return indexed(`${s}/totals:league-jumpers`, () => {
+    const sum = { jumper_attempts: 0, jumper_makes: 0 };
+    for (const t of totalsFile(s).teams) {
+      sum.jumper_attempts += t.jumper_attempts ?? 0;
+      sum.jumper_makes += t.jumper_makes ?? 0;
+    }
+    return sum;
+  });
+}
+
 /** A player's season totals, one row per team he played for. */
 export function getPlayerTotals(s: Season, id: number): PlayerTotals[] {
   return (

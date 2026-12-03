@@ -78,7 +78,7 @@ export const PLAYER_TENDENCIES: Tendency[] = [
   { key: "ast", label: "Assist rate", group: "creation", of: "assists per 100 possessions used", kind: "count", floor: 100, floorOf: "minutes", places: 1, scale: 100 },
   { key: "pressure", label: "Rim pressure", group: "creation", of: "average of three percentiles", kind: "mean", floor: 0, floorOf: "", places: 0,
     note: "Built from rim attempt rate, free throw rate and unassisted rim finishes: a proxy, not a count of drives." },
-  share("usage", "Usage", "profile", "of his team's possessions", 100, "minutes", PRORATED),
+  share("usage", "Usage", "profile", "of his team's plays while on the floor", 100, "minutes", PRORATED),
   share("tov", "Turnover rate", "profile", "of possessions used", 100, "minutes"),
   { key: "ftr", label: "Free throw rate", group: "profile", of: "FTA per 100 FGA", kind: "count", floor: 50, floorOf: "FGA", places: 1, scale: 100 },
   { key: "trips", label: "Trips to the line", group: "profile", of: "per 100 possessions used", kind: "count", floor: 50, floorOf: "FGA", places: 1, scale: 100 },
@@ -184,6 +184,7 @@ export type TendBox = {
   dreb: number | null;
   steals: number | null;
   blocks: number | null;
+  turnovers?: number | null;
   fouls: number | null;
 };
 
@@ -377,6 +378,12 @@ export function buildTendencies(input: {
   // Team totals from the box scores: minutes, and rebounds for and against.
   const teamMinutes = new Map<number, number>();
   for (const r of input.box) teamMinutes.set(r.team_id, (teamMinutes.get(r.team_id) ?? 0) + (r.minutes ?? 0));
+  // Plays ended, for usage: the standard box-score count, so the rate
+  // compares with other sites. (Possessions above take rebounds off for
+  // a team but not for a player, which would run every usage high.)
+  const plays = (r: TendBox) => (r.fga ?? 0) + 0.44 * (r.fta ?? 0) + (r.turnovers ?? 0);
+  const teamPlays = new Map<number, number>();
+  for (const r of input.box) teamPlays.set(r.team_id, (teamPlays.get(r.team_id) ?? 0) + plays(r));
   type Boards = { oreb: number; dreb: number; oppOreb: number; oppDreb: number };
   const boards = new Map<number, Boards>();
   const boardsOf = (id: number) => {
@@ -431,13 +438,14 @@ export function buildTendencies(input: {
       }
       // What his teams did while he could have been on the floor: each
       // team's total, times the share of its minutes he played.
-      let poss = 0, oppPoss = 0, orebChances = 0, drebChances = 0, oppInside = 0;
+      let ended = 0, onPlays = 0, oppPoss = 0, orebChances = 0, drebChances = 0, oppInside = 0;
       for (const r of b.rows) {
         const all = teamMinutes.get(r.team_id) ?? 0;
         if (!all) continue;
         const on = (r.minutes ?? 0) / (all / 5);
         const t = eff.teams[r.team_id];
-        poss += on * (t?.offense.possessions ?? 0);
+        ended += plays(r);
+        onPlays += on * (teamPlays.get(r.team_id) ?? 0);
         oppPoss += on * (t?.defense?.possessions ?? 0);
         const tb = boards.get(r.team_id);
         if (tb) {
@@ -446,7 +454,7 @@ export function buildTendencies(input: {
         }
         oppInside += on * (inside.get(r.team_id) ?? 0);
       }
-      if (poss) obs.usage = { num: used, den: poss, floor: minutes };
+      if (onPlays) obs.usage = { num: ended, den: onPlays, floor: minutes };
       if (oppPoss) obs.stl = { num: b.stl, den: oppPoss, floor: minutes };
       if (haveGames && orebChances) obs.oreb = { num: b.oreb, den: orebChances, floor: minutes };
       if (haveGames && drebChances) obs.dreb = { num: b.dreb, den: drebChances, floor: minutes };

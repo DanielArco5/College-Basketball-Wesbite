@@ -14,6 +14,8 @@ export type RosterPlayer = {
   note: string;
   /** Box-score totals that season for this team; null before he's played. */
   stats: RosterStats | null;
+  /** Share of the team's possessions he used on the floor, 0 to 1; null under 100 minutes. */
+  usage: number | null;
 };
 
 export type RosterStats = {
@@ -47,6 +49,8 @@ const SPLITS: [string, string, keyof RosterStats, keyof RosterStats][] = [
   ["3P%", "Three-pointers", "three_m", "three_a"],
   ["FT%", "Free throws", "ftm", "fta"],
 ];
+/** Fewest minutes for a usage rate; the same floor the tendencies use. */
+const USAGE_MINUTES = 100;
 const pct = (made: number, att: number) => (att ? ((100 * made) / att).toFixed(1) : "—");
 
 export type RosterSeason = { season: number; label: string; players: RosterPlayer[] };
@@ -97,6 +101,7 @@ export default function Roster({
                     {label}
                   </th>
                 ))}
+                <th title={`Usage rate: the share of the team's possessions he used while on the floor. Shown from ${USAGE_MINUTES} minutes played.`}>USG%</th>
                 {SPLITS.map(([label, title]) => (
                   <th key={label} title={title}>
                     {label}
@@ -124,6 +129,9 @@ export default function Roster({
                           {(p.stats![key] / p.stats!.games).toFixed(1)}
                         </td>
                       ))}
+                      <td className="num" title={p.usage == null ? `Fewer than ${USAGE_MINUTES} minutes` : undefined}>
+                        {p.usage == null ? "—" : (100 * p.usage).toFixed(1)}
+                      </td>
                       {SPLITS.map(([label, , made, att]) => (
                         <td key={label} className="num" title={`${p.stats![made]}/${p.stats![att]}`}>
                           {pct(p.stats![made], p.stats![att])}
@@ -131,7 +139,7 @@ export default function Roster({
                       ))}
                     </>
                   ) : (
-                    <td className="roster-note" colSpan={1 + PER_GAME.length + SPLITS.length}>
+                    <td className="roster-note" colSpan={2 + PER_GAME.length + SPLITS.length}>
                       {p.note}
                     </td>
                   )}
@@ -140,7 +148,7 @@ export default function Roster({
             </tbody>
           </table>
         </div>
-        <p className="roster-foot">Per-game averages. Hover a percentage for makes and attempts.</p>
+        <p className="roster-foot">Per-game averages. USG% is the share of the team&apos;s possessions a player used while on the floor, shown once he has played {USAGE_MINUTES} minutes. Hover a percentage for makes and attempts.</p>
       </div>
     </section>
   );

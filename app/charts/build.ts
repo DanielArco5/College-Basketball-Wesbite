@@ -5,6 +5,7 @@ import {
   SEASONS,
   accentFor,
   getEfficiency,
+  getLeagueJumpers,
   getLeagueTotals,
   getPlayer,
   getPlayerGames,
@@ -191,6 +192,46 @@ function teamTendencies(s: Season, id: number, side: "offense" | "defense"): Ten
   };
 }
 
+/** Division I totals for the shot-mix tiles, two-point jumpers included. */
+function leagueTotals(s: Season) {
+  const league = getLeagueTotals(s);
+  return league && { ...league, ...getLeagueJumpers(s) };
+}
+
+/** Fewest minutes for a usage rate (Roster.tsx prints the same number). */
+const USAGE_MINUTES = 100;
+const usageCache = new Map<string, Map<number, number>>();
+
+/**
+ * Usage rate, 0 to 1: the share of his team's plays a player ended (a
+ * shot, a turnover or a trip to the line) while he was on the floor. The
+ * standard box-score formula, so it compares with other sites:
+ *
+ *   (FGA + 0.44 FTA + TO) x (team minutes / 5)
+ *   -------------------------------------------
+ *   minutes x team (FGA + 0.44 FTA + TO)
+ *
+ * Null under 100 minutes: a few garbage-time shots would otherwise read
+ * as the highest usage on the team.
+ */
+function usageOf(s: Season, teamId: number | undefined, playerId: number): number | null {
+  if (teamId == null) return null;
+  const key = `${s}:${teamId}`;
+  let team = usageCache.get(key);
+  if (!team) {
+    usageCache.set(key, (team = new Map()));
+    const rows = getTeamBox(s, teamId);
+    const used = (r: (typeof rows)[number]) => (r.fga ?? 0) + 0.44 * (r.fta ?? 0) + (r.turnovers ?? 0);
+    const all = rows.reduce((n, r) => n + used(r), 0);
+    const minutes = rows.reduce((n, r) => n + (r.minutes ?? 0), 0);
+    for (const r of rows) {
+      if (!all || (r.minutes ?? 0) < USAGE_MINUTES) continue;
+      team.set(r.player_id, (used(r) * (minutes / 5)) / ((r.minutes ?? 0) * all));
+    }
+  }
+  return team.get(playerId) ?? null;
+}
+
 /** One line of the efficiency file, with the Division I figures beside it. */
 function effView(s: Season, line: Line | null | undefined): EffView | null {
   const league = getEfficiency(s)?.league;
@@ -306,13 +347,14 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       live: s === LIVE_SEASON,
       zones: slim(getPlayerZones(s, id)),
       totals,
-      league: getLeagueTotals(s),
+      league: leagueTotals(s),
       sub: team ? { label: team.school, href: `/team/${team.id}#${s}` } : null,
       accent: accentFor(team),
       sliders: playerSliders(s, id),
       tendencies: playerTendencies(s, id),
       quality: playerQuality(s, id),
       eff: effView(s, getEfficiency(s)?.players[id]),
+      usage: usageOf(s, team?.id, id),
       games: gamesForPlayer(s, id),
       // A player's shots already carry their game; no second file.
       gamesUrl: null,
@@ -350,13 +392,14 @@ export function teamPage(
       live: s === LIVE_SEASON,
       zones: slim(getTeamZones(s, id)[side]),
       totals: totals && pickTotals(totals),
-      league: getLeagueTotals(s),
+      league: leagueTotals(s),
       sub: conference ? { label: conference, href: `/rankings/conferences#${slug(conference)}` } : null,
       accent: accentFor(team),
       sliders: teamSliders(s, id, side),
       tendencies: teamTendencies(s, id, side),
       quality: teamQuality(s, id, side),
       eff: effView(s, getEfficiency(s)?.teams[id]?.[side]),
+      usage: null,
       games: gamesFor(s, id, side),
       gamesUrl: `/data/${s}/games/team-${id}.json`,
       shotsUrl: `/data/${s}/shots/team-${side === "defense" ? "def-" : ""}${id}.json`,
@@ -407,6 +450,7 @@ export function rostersFor(teamId: number): RosterSeason[] {
           href: link(p.player_id, season),
           note: `${p.attempts} FGA · ${p.attempts ? ((100 * p.makes) / p.attempts).toFixed(1) : "0.0"}%`,
           stats: stats.get(p.player_id) ?? null,
+          usage: usageOf(season, teamId, p.player_id),
         }))
         .sort(byMinutes);
       return { season, label, players };
@@ -444,6 +488,7 @@ export function rostersFor(teamId: number): RosterSeason[] {
           href,
           note,
           stats: stats.get(p.player_id) ?? null,
+          usage: usageOf(season, teamId, p.player_id),
           rank: [cur?.attempts ?? -1, old?.attempts ?? -1],
         };
       })

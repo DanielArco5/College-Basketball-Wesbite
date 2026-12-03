@@ -13,7 +13,8 @@ export type SeasonTotals = {
 export type LeagueTotals = Pick<
   SeasonTotals,
   "attempts" | "makes" | "three_attempts" | "three_makes"
->;
+> &
+  Partial<Pick<SeasonTotals, "jumper_attempts" | "jumper_makes">>;
 
 const pct = (n: number, d: number) => (d ? `${((100 * n) / d).toFixed(1)}%` : "—");
 
@@ -49,6 +50,8 @@ export default function ShotMix({
     threeShare: pct(league.three_attempts, league.attempts),
     threePct: pct(league.three_makes, league.three_attempts),
     efg: pct(league.makes + 0.5 * league.three_makes, league.attempts),
+    jumpShare: league.jumper_attempts ? pct(league.jumper_attempts, league.attempts) : null,
+    jumpPct: pct(league.jumper_makes ?? 0, league.jumper_attempts ?? 0),
   };
 
   return (
@@ -83,11 +86,15 @@ export default function ShotMix({
             shot on the chart but still a jumper here. */}
         <div className="mix-stat">
           <span className="mix-label">2-pt jumpers</span>
-          <span className="mix-value">{jumper_attempts.toLocaleString()}</span>
+          <span className="mix-value">{pct(jumper_attempts, attempts)}</span>
           <span className="mix-detail">
-            {pct(jumper_attempts, twoAttempts)} of 2s · {jumper_makes}/{jumper_attempts} ·{" "}
-            {pct(jumper_makes, jumper_attempts)}
+            of shots · {jumper_makes}/{jumper_attempts} · {pct(jumper_makes, jumper_attempts)}
           </span>
+          {d1?.jumpShare && (
+            <span className="mix-avg">
+              D1 avg {d1.jumpShare} · {d1.jumpPct}
+            </span>
+          )}
         </div>
         <div className="mix-stat">
           <span className="mix-label">eFG%</span>
