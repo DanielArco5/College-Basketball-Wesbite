@@ -129,7 +129,7 @@ function players(s: Season) {
     const quality = new Map((getQuality(s)?.players ?? []).map((p) => [p.player_id, p]));
     const eff = getEfficiency(s)?.players ?? {};
 
-    const all = new Map<number, { values: Values; qualifies: boolean; games: number; starts: number; minutes: number }>();
+    const all = new Map<number, { values: Values; qualifies: boolean; games: number; starts: number; minutes: number; fga: number }>();
     for (const [id, b] of box) {
       if (!b.games) continue;
       const v: Values = {};
@@ -157,7 +157,7 @@ function players(s: Season) {
         v.ppp = { v: e.ppp };
         v.toRate = { v: e.to / e.possessions };
       }
-      all.set(id, { values: v, qualifies: b.minutes >= MIN_MINUTES, games: b.games, starts: b.starts, minutes: b.minutes });
+      all.set(id, { values: v, qualifies: b.minutes >= MIN_MINUTES, games: b.games, starts: b.starts, minutes: b.minutes, fga: b.fga });
     }
     return { all, pools: pools([...all.values()], PLAYER) };
   });
@@ -220,14 +220,34 @@ export function teamSliders(s: Season, id: number, side: "offense" | "defense"):
 
 // ── Leaderboards ───────────────────────────────────────────────────
 
-export type RankedStat = {
+/** How a number prints: the value times `mult`, to `places`, then `suffix`. */
+export type StatFormat = { mult: number; places: number; suffix: string };
+
+const FORMAT = new Map<Stat["show"], StatFormat>([
+  [one, { mult: 1, places: 1, suffix: "" }],
+  [two, { mult: 1, places: 2, suffix: "" }],
+  [whole, { mult: 1, places: 0, suffix: "" }],
+  [share, { mult: 100, places: 1, suffix: "%" }],
+]);
+
+export type StatColumn = {
   key: string;
   label: string;
   group: string;
-  /** Who is ranked on it: "15+ attempts". Empty when the pool's own floor is the only one. */
+  /** True when a low number is the good end. */
+  low: boolean;
+  format: StatFormat;
+  /** Who gets a number in this column, beyond the table's own floor: "15+ attempts". */
   floor: string;
-  /** Best first. `pct` is the same 1 to 99 the bars show. */
-  rows: { id: number; value: string; pct: number }[];
+};
+
+export type StatRow = {
+  id: number;
+  games: number | null;
+  minutes: number | null;
+  fga: number | null;
+  /** For each column, in order: the number and its percentile (1 to 99), or null. */
+  cells: ([number, number] | null)[];
 };
 
 const FLOOR: Record<string, string> = {
@@ -240,35 +260,47 @@ const FLOOR: Record<string, string> = {
   toRate: `${MIN_POSSESSIONS}+ possessions used`,
 };
 
-function ranked(
+function table(
   stats: Stat[],
-  all: Map<number, { values: Values; qualifies: boolean }>,
+  all: Map<number, { values: Values; qualifies: boolean; games?: number; minutes?: number; fga?: number }>,
   p: Map<string, number[]>,
   floors: Record<string, string>,
-): RankedStat[] {
-  return stats.map((s) => {
-    const list = [...all].flatMap(([id, a]) => {
-      const m = a.qualifies ? a.values[s.key] : undefined;
-      const pct = m && percentile(p.get(s.key) ?? [], m.v, !!s.low);
-      return m && pct != null ? [{ id, v: m.v, value: s.show(m.v, m.detail), pct }] : [];
-    });
-    list.sort((a, b) => (s.low ? a.v - b.v : b.v - a.v) || a.id - b.id);
-    return { key: s.key, label: s.label, group: s.group, floor: floors[s.key] ?? "", rows: list.map(({ id, value, pct }) => ({ id, value, pct })) };
-  });
+): { columns: StatColumn[]; rows: StatRow[] } {
+  return {
+    columns: stats.map((s) => ({
+      key: s.key,
+      label: s.label,
+      group: s.group,
+      low: !!s.low,
+      format: FORMAT.get(s.show) ?? { mult: 1, places: 1, suffix: "" },
+      floor: floors[s.key] ?? "",
+    })),
+    rows: [...all].flatMap(([id, a]) => {
+      if (!a.qualifies) return [];
+      const cells = stats.map((s): [number, number] | null => {
+        const m = a.values[s.key];
+        const pct = m && percentile(p.get(s.key) ?? [], m.v, !!s.low);
+        return m && pct != null ? [m.v, pct] : null;
+      });
+      return cells.some(Boolean)
+        ? [{ id, games: a.games ?? null, minutes: a.minutes ?? null, fga: a.fga ?? null, cells }]
+        : [];
+    }),
+  };
 }
 
-/** Every player with enough minutes, ranked on each bar's number, best first. */
-export function rankedPlayers(s: Season): RankedStat[] {
+/** Every player with enough minutes, and his number and percentile on each bar. */
+export function playerTable(s: Season) {
   const { all, pools: p } = players(s);
   const shots = getQuality(s)?.minAttempts;
   const rated = shots ? `${shots}+ shots` : "";
-  return ranked(PLAYER, all, p, { ...FLOOR, rating: rated, quality: rated, making: rated });
+  return table(PLAYER, all, p, { ...FLOOR, rating: rated, quality: rated, making: rated });
 }
 
-/** Every team, ranked on each bar's number for one side of the ball, best first. */
-export function rankedTeams(s: Season, side: "offense" | "defense"): RankedStat[] {
+/** Every team, and its number and percentile on each bar for one side of the ball. */
+export function teamTable(s: Season, side: "offense" | "defense") {
   const { all, pools: p } = teams(s, side);
-  return ranked(TEAM(side === "defense"), all, p, {});
+  return table(TEAM(side === "defense"), all, p, {});
 }
 
 export const RANKED_MINUTES = MIN_MINUTES;

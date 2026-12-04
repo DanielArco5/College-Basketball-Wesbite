@@ -1,0 +1,171 @@
+/* The leaderboard tables: a spreadsheet. Dense rows, ruled cells, a
+   frozen heading row and name column, numbers in tabular figures. */
+
+.rank.rank-wide { max-width: 96rem; }
+
+.sheet-tools select,
+.sheet-tools input { min-width: 0; width: 11rem; }
+.sheet-tools .sheet-min input { width: 6.5rem; }
+
+.sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 1.25rem 0 0;
+}
+
+.sheet-show button { padding: 0.3rem 0.8rem; font-size: 0.95rem; }
+
+.sheet-count {
+  margin: 1rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-dim);
+}
+.sheet-count strong { color: var(--ink); font-weight: 600; }
+
+.sheet-link {
+  margin-left: 1rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent-warm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.sheet-link:hover { color: var(--accent-warm); }
+.sheet-link:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 2px; }
+
+/* The table scrolls inside its own frame, so the headings stay put. */
+.sheet-scroll {
+  margin: 0.6rem 0 0;
+  max-height: 78vh;
+  overflow: auto;
+  border: 1px solid #3A3028;
+  border-radius: 6px;
+  background: #1D1814;
+}
+
+.sheet {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet th,
+.sheet td {
+  padding: 0.32rem 0.6rem;
+  border-bottom: 1px solid #2E2620;
+  border-right: 1px solid #29221C;
+  white-space: nowrap;
+  text-align: left;
+}
+.sheet .num { text-align: right; }
+
+/* Headings: two frozen rows, the groups over the columns. */
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #2A221B;
+  color: var(--ink-dim);
+  font-weight: 600;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  vertical-align: bottom;
+  border-bottom: 2px solid #4A3D32;
+}
+.sheet thead .sheet-groups th {
+  height: 1.7rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  text-align: center;
+  color: var(--accent-warm);
+  border-bottom: 1px solid #3A3028;
+}
+.sheet thead tr:nth-child(2) th { top: 1.7rem; }
+
+.sheet thead th button {
+  max-width: 6.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: right;
+  white-space: normal;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.sheet thead th button:hover { color: var(--ink); }
+.sheet thead th button:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 2px; }
+.sheet thead th.is-sorted { color: var(--ink); background: #3A2E24; }
+
+/* Rows: banded, lit on hover. */
+.sheet tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+.sheet tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
+.sheet tbody td { color: var(--ink); }
+.sheet tbody td.is-sorted { font-weight: 700; box-shadow: inset 2px 0 0 #4A3D32, inset -2px 0 0 #4A3D32; }
+.sheet td.sheet-none { color: var(--ink-faint); }
+.sheet .sheet-info { color: var(--ink-dim); }
+.sheet .sheet-edge { border-left: 2px solid #4A3D32; }
+
+/* The rank and the name stay in view while the numbers scroll sideways. */
+.sheet .sheet-rk {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 2.6rem;
+  min-width: 2.6rem;
+  text-align: right;
+  color: var(--ink-faint);
+  background: #1D1814;
+}
+.sheet .sheet-name {
+  position: sticky;
+  left: 2.6rem;
+  z-index: 1;
+  min-width: 12.5rem;
+  font-family: Barlow, system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 500;
+  background: #1D1814;
+  border-right: 2px solid #4A3D32;
+}
+.sheet thead .sheet-rk,
+.sheet thead .sheet-name { z-index: 3; background: #2A221B; }
+.sheet tbody tr:nth-child(even) .sheet-rk,
+.sheet tbody tr:nth-child(even) .sheet-name { background: #221C17; }
+.sheet tbody tr:hover .sheet-rk,
+.sheet tbody tr:hover .sheet-name { background: #2E2620; }
+
+.sheet .sheet-name a {
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.sheet .sheet-name a:hover { border-bottom-color: var(--accent-warm); }
+.sheet .sheet-name span {
+  margin-left: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.sq-more button + button { margin-left: 0.5rem; }
+
+@media (max-width: 40rem) {
+  .sheet-tools select,
+  .sheet-tools input { width: 9.5rem; }
+  .sheet .sheet-name { min-width: 9rem; left: 0; }
+  .sheet .sheet-rk { position: static; }
+  .sheet .sheet-name span { display: block; margin-left: 0; }
+}

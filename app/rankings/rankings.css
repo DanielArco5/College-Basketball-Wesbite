@@ -654,3 +654,31 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   color: var(--ink);
 }
 .rank-proof span { display: block; margin-top: 0.4rem; font-size: 0.85rem; line-height: 1.45; }
+
+/* ── Every table as a sheet ──────────────────────────────────────────
+   The same look as the leaderboards (app/leaders/sheet.css): a ruled
+   frame, a shaded heading row in small capitals, banded rows, tighter
+   lines. Applies to the Top 25, all-teams, conference and shot-quality
+   tables. */
+.ratings-scroll {
+  border: 1px solid #3A3028;
+  border-radius: 6px;
+  background: #1D1814;
+}
+.ratings th {
+  padding: 0.55rem 0.75rem 0.5rem;
+  background: #2A221B;
+  border-bottom: 2px solid #4A3D32;
+  color: var(--ink-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+.ratings th.is-sorted { background: #3A2E24; }
+.ratings td { padding-top: 0.42rem; padding-bottom: 0.42rem; }
+.ratings tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+.ratings tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
+.ratings tbody tr:first-child td { border-top: 0; }
+.sq-table th button { text-transform: inherit; letter-spacing: inherit; font-weight: inherit; }

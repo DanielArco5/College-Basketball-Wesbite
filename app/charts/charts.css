@@ -1102,3 +1102,25 @@ body:has(.wrap) {
   border-bottom: 1px dotted var(--ink-faint, currentColor);
 }
 .tend-link:hover { border-bottom-style: solid; border-bottom-color: var(--accent); }
+
+/* ── Game logs, box scores and rosters as sheets ─────────────────────
+   The same look as the leaderboards (app/leaders/sheet.css). */
+.game-log-scroll {
+  border: 1px solid #3A3028;
+  border-radius: 6px;
+  background: #1D1814;
+}
+.game-log th {
+  padding: 0.5rem 0.6rem 0.45rem;
+  background: #2A221B;
+  border-bottom: 2px solid #4A3D32;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.game-log td { padding-top: 0.36rem; padding-bottom: 0.36rem; }
+.game-log tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+.game-log tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
+.game-log tbody tr:first-child td { border-top: 0; }

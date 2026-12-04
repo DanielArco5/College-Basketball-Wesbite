@@ -1,42 +1,44 @@
-import Leaderboard from "./Leaderboard";
+import StatTable from "@/app/leaders/StatTable";
+import { sheetSeasons } from "@/app/leaders/sheets";
 import LeaderTabs from "./LeaderTabs";
-import { boardSeasons } from "./build";
 import "@/app/rankings/rankings.css";
 import "@/app/shot-quality/quality.css";
 import "./tendencies.css";
+import "@/app/leaders/sheet.css";
 
 export const metadata = {
   title: "Tendency leaderboards",
   description:
-    "Who in Division I does it most and least: rim rate, three rate, usage, pace, forced turnovers and every other tendency on the chart pages, for players and teams.",
+    "Every Division I player and team with every tendency in one sortable table: rim rate, three rate, usage, pace, forced turnovers and the rest, filterable by minutes, shots, conference and position.",
 };
 
 export default function TendenciesPage() {
   return (
-    <main className="rank">
+    <main className="rank rank-wide">
       <header>
         <span className="rank-season">2025–26 and 2026–27</span>
         <h1>Leaderboards</h1>
         <p className="rank-lede">
-          How players and teams play, not how well. Pick a tendency to see who in Division I does it
-          most and who does it least.
+          How players and teams play, not how well. Every qualified player and team, every tendency:
+          click a column to sort by it, and narrow the rows with the filters.
         </p>
         <LeaderTabs active="tendencies" />
       </header>
-      <Leaderboard
-        seasons={boardSeasons()}
+      <StatTable
+        seasons={sheetSeasons("tendencies")}
         kinds={[
           { key: "player", label: "Players", noun: "players", path: "player" },
           { key: "team", label: "Teams", noun: "teams", path: "team" },
         ]}
-        ends={["Highest", "Lowest"]}
         start="three"
+        shade="amount"
       />
       <p className="rank-note">
-        The order is by percentile, which is taken after each rate is pulled toward the Division I
-        rate, more so on a small sample, so a few shots can&rsquo;t top a list. The rate shown is the
-        plain one, which is why two neighbors can look out of order. A high number means more often,
-        never better. Click a name for the shot chart.
+        Players need 100 minutes to be listed (50 shots where minutes aren&rsquo;t known), and each
+        column has its own minimum; a dash means he hasn&rsquo;t reached it. A deeper color means
+        more often, never better. The percentile is taken after each rate is pulled toward the
+        Division I rate, more so on a small sample, so it can disagree slightly with the order of the
+        plain numbers. Hover a heading for what the column is out of.
       </p>
     </main>
   );
