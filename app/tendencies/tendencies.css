@@ -1,0 +1,111 @@
+/* Tendency leaderboards. Builds on rankings.css and quality.css. */
+
+.tb-kind {
+  display: inline-flex;
+  border: 1px solid #3A3028;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tb-kind button {
+  padding: 0.45rem 1rem;
+  background: none;
+  border: 0;
+  color: var(--ink-dim);
+  font: inherit;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.tb-kind button:hover { color: var(--ink); }
+.tb-kind button.on { background: var(--accent-warm); color: #1A1512; }
+.tb-kind button:focus-visible,
+.tb-chips button:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
+.tb-pick {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.75rem 0 0;
+}
+
+.tb-group {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.tb-group-name {
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.tb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tb-chips button {
+  padding: 0.3rem 0.7rem;
+  background: none;
+  border: 1px solid #3A3028;
+  border-radius: 999px;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.tb-chips button:hover { color: var(--ink); border-color: var(--ink-faint); }
+.tb-chips button.on {
+  color: #1A1512;
+  background: var(--accent-warm);
+  border-color: var(--accent-warm);
+}
+
+.tb-board { margin-top: 2.5rem; }
+
+.tb-board h2 {
+  margin: 0;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.tb-meta {
+  max-width: 72ch;
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.tb-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem;
+  margin-top: 1.5rem;
+}
+
+.tb-list h3 {
+  margin: 0 0 0.9rem;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-warm);
+}
+
+@media (max-width: 48rem) {
+  .tb-lists { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .tb-group { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+}

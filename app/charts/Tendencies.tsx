@@ -1,3 +1,5 @@
+import Link from "@/app/Link";
+
 /** One tendency: how often, against Division I. */
 export type TendencyRow = {
   label: string;
@@ -10,6 +12,8 @@ export type TendencyRow = {
   of: string;
   /** Said beside the number when the column is a stand-in for something. */
   note: string | null;
+  /** This tendency's leaderboard. */
+  href: string;
 };
 
 export type TendencySet = {
@@ -34,7 +38,7 @@ export default function Tendencies({ set, seasonLabel }: { set: TendencySet; sea
       </p>
       <p className="tend-lede">
         These describe style, not quality. A 90 means more often than 90% of {set.against}; it is not a
-        grade.
+        grade. Click a tendency for the national leaderboard.
       </p>
       <div className="tend-groups">
         {set.groups.map((g) => (
@@ -60,8 +64,10 @@ export default function Tendencies({ set, seasonLabel }: { set: TendencySet; sea
             <tbody>
               {g.rows.map((r) => (
                 <tr key={r.label}>
-                  <th scope="row" title={r.of}>
-                    {r.label}
+                  <th scope="row">
+                    <Link href={r.href} className="tend-link" title={`${r.of}. See who does it most and least.`}>
+                      {r.label}
+                    </Link>
                     {r.note && <span className="tend-note">{r.note}</span>}
                   </th>
                   <td className="tend-bar">

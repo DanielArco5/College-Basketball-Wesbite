@@ -37,6 +37,7 @@ import type { QualityLine } from "./QualityStrip";
 import { playerSliders, teamSliders } from "./percentiles";
 import { GROUP_LABEL, PLAYER_TENDENCIES, TEAM_TENDENCIES, show, type Group, type Score, type Tendency } from "@/lib/tendencies";
 import type { TendencySet } from "./Tendencies";
+import { boardHref } from "@/app/tendencies/href";
 import type { RosterPlayer, RosterSeason, RosterStats } from "./Roster";
 
 /**
@@ -129,6 +130,8 @@ function tendencyGroups(
   groups: Group[],
   mine: Record<string, Score>,
   league: Record<string, number>,
+  kind: "player" | "team",
+  season: number,
 ): TendencySet["groups"] {
   return groups
     .map((g) => ({
@@ -144,6 +147,7 @@ function tendencyGroups(
           d1: composite || league[t.key] == null ? "" : show(t, league[t.key]),
           of: t.of,
           note: t.note ?? null,
+          href: boardHref(kind, t.key, season),
         }];
       }),
     }))
@@ -154,7 +158,7 @@ function playerTendencies(s: Season, id: number): TendencySet | null {
   const file = getTendencies(s);
   const p = file?.players[id];
   if (!file || !p) return null;
-  const groups = tendencyGroups(PLAYER_TENDENCIES, ["diet", "creation", "profile"], p.v, file.league.player);
+  const groups = tendencyGroups(PLAYER_TENDENCIES, ["diet", "creation", "profile"], p.v, file.league.player, "player", s);
   if (!groups.length) return null;
   const n = (v: number) => Math.round(v).toLocaleString("en-US");
   return {
@@ -179,6 +183,8 @@ function teamTendencies(s: Season, id: number, side: "offense" | "defense"): Ten
     side === "defense" ? ["forced"] : ["diet", "profile", "creation"],
     t.v,
     file.league.team,
+    "team",
+    s,
   );
   if (!groups.length) return null;
   return {
