@@ -152,7 +152,7 @@ jobs:
           path: scripts/.cache/quality-2027.json
           key: quality-2027-${{ github.run_id }}
 
-      # The site's X account: yesterday's hottest and coldest shooters in the
+      # The site's X account: yesterday's ten hottest shooters in the
       # morning and shooting teams at noon, each with the game shot charts
       # of the hottest and the coldest. Posts only what's due
       # and never twice; does nothing until the four X_ secrets are set.

@@ -1,10 +1,15 @@
 /**
- * The two daily posts: the day's five hottest and five coldest shooters
- * in Division I, and the five hottest and five coldest shooting teams.
+ * The two daily posts, each a named series with the same graphic every
+ * day and a short caption that leads with the finding:
  *
- * Each post is three images: the list, then the game shot chart of the
- * hottest and of the coldest (scripts/tweet/game-chart.ts). How the lists
- * are built and ranked is in scripts/tweet/day.ts.
+ *   THE HOT HAND   the day's ten hottest shooters in Division I. Only
+ *                  the hot: the account never posts a bad night about a
+ *                  player by name.
+ *   HOT & COLD     the five hottest and five coldest shooting teams.
+ *
+ * The first image is the list; then the game shot chart of the hottest
+ * (and, for teams, of the coldest) from scripts/tweet/game-chart.ts. How
+ * the lists are built and ranked is in scripts/tweet/day.ts.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -157,23 +162,65 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
       d1: day.d1,
     });
   const noun = by === "player" ? "SHOOTER" : "SHOOTING TEAM";
+  const made = (l: Line) => `${l.fgm}-${l.fga}`;
 
+  if (by === "player") {
+    // Ten deep, hot only.
+    const top = [...all].sort((a, b) => b.efg - a.efg || b.fga - a.fga || b.threeM - a.threeM).slice(0, 2 * LIST);
+    const best = top[0];
+    const opp = short(best.opponentId);
+    // One number, one comparison: his threes against the other team's.
+    const theirs = lines(day, "team").find((l) => l.id === best.opponentId && l.gameId === best.gameId);
+    const outshot = best.threeM >= 4 && theirs && best.threeM > theirs.threeM;
+    return {
+      text: [
+        `THE HOT HAND 🔥 ${weekday(day.day)}`,
+        "",
+        `${best.name} (${short(best.teamId)}): ` +
+          (best.threeA ? `${best.threeM}-${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
+          (opp ? ` against ${opp}.` : "."),
+        "",
+        outshot
+          ? `He made more threes than ${opp} did as a team (${theirs.threeM}).`
+          : "The best shooting night in D1.",
+        "",
+        "Top 10 ⬇️",
+        "",
+        SITE_URL,
+      ].join("\n"),
+      svgs: [
+        listCard({
+          title: "The Hot Hand",
+          subtitle: `${longDate(day.day)}  ·  ${day.gameIds.length} games  ·  minimum ${min} shots`,
+          footer: "eFG% counts a made three as 1.5 makes. Field goals only, Division I opponents only.",
+          hot: top.slice(0, LIST).map(row),
+          cold: top.slice(LIST).map(row),
+          more: { title: "NEXT FIVE", from: LIST + 1 },
+        }),
+        chart(best, `${weekday(day.day).toUpperCase()}'S HOTTEST SHOOTER`, HOT),
+      ],
+      summary: [
+        `${day.day}: ${day.gameIds.length} games, ${all.length} ${who} with ${min}+ shots`,
+        ...top.map((l, i) => `  hot ${String(i + 1).padStart(2)}  ${pct(l.efg).padStart(6)}  ${label(l)}: ${lineText(l)}`),
+      ].join("\n"),
+    };
+  }
+
+  const teamLine = (l: Line) => `${l.name}: ${made(l)}` + (l.threeA ? `, ${l.threeM}-${l.threeA} from three` : "") + (vs(l) ? ` ${vs(l)}` : "");
   return {
     text: [
-      by === "player"
-        ? `${weekday(day.day)}'s hottest and coldest shooters in D1 (min. ${min} shots)`
-        : `${weekday(day.day)}'s hottest and coldest shooting teams in D1`,
+      `HOT & COLD ${weekday(day.day)}`,
       "",
-      `🔥 ${label(hot[0])}: ${lineText(hot[0])}`,
-      `🧊 ${label(cold[0])}: ${lineText(cold[0])}`,
+      `🔥 ${teamLine(hot[0])}`,
+      `🧊 ${teamLine(cold[0])}`,
       "",
-      "Both shot charts attached.",
+      "Both shot charts ⬇️",
       "",
       SITE_URL,
     ].join("\n"),
     svgs: [
       listCard({
-        title: by === "player" ? "Hot and cold shooters" : "Hot and cold shooting teams",
+        title: "Hot and cold shooting teams",
         subtitle: `${longDate(day.day)}  ·  ${day.gameIds.length} games  ·  minimum ${min} shots`,
         footer: "eFG% counts a made three as 1.5 makes. Field goals only, Division I opponents only.",
         hot: hot.map(row),

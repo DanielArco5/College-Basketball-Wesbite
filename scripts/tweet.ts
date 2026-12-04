@@ -1,8 +1,8 @@
 /**
  * Posts for the site's X (Twitter) account.
  *
- *   npm run tweet -- shooters                 # preview yesterday's hot and cold shooters
- *   npm run tweet -- teams                    # ... and hot and cold shooting teams
+ *   npm run tweet -- shooters                 # preview yesterday's ten hottest shooters (The Hot Hand)
+ *   npm run tweet -- teams                    # ... and the hot and cold shooting teams (Hot & Cold)
  *   npm run tweet -- zones                    # hottest shooter from every zone, last full week
  *   npm run tweet -- zones --day 2026-11-29   # the same for one day (by hand only)
  *   npm run tweet -- shooters --date 2026-11-14
@@ -16,8 +16,9 @@
  * tweet-previews/ to look at. With --post it goes out, and needs the four X_
  * values described in scripts/tweet/x.ts.
  *
- * Each daily post is three images: the list of five hottest and five
- * coldest, then the game shot chart of the hottest and of the coldest.
+ * The players post (The Hot Hand) is the ten hottest and the hottest's
+ * game shot chart: never a cold night by name. The teams post (Hot & Cold)
+ * is five hottest, five coldest and a game shot chart of each.
  *
  * `auto` posts whatever is due and nothing twice, each for yesterday and
  * each once the day's full import (scripts/due.ts) is done:

@@ -236,12 +236,14 @@ export function listCard(o: {
   footer: string;
   hot: ListRow[];
   cold: ListRow[];
+  /** The right-hand column as more of the hot list: its heading, and the rank its first row carries. */
+  more?: { title: string; from: number };
 }) {
   const colW = (W - 56 * 2 - 32) / 2;
   const top = 138;
   const rowH = 84;
 
-  const column = (x: number, title: string, accent: string, rows: ListRow[]) => {
+  const column = (x: number, title: string, accent: string, rows: ListRow[], from = 1) => {
     const body = rows
       .map((r, i) => {
         const y = top + 52 + i * rowH;
@@ -249,7 +251,7 @@ export function listCard(o: {
         const split = `${l.fgm}-${l.fga} FG` + (l.threeA ? `  ·  ${l.threeM}-${l.threeA} 3PT` : "");
         return `
         ${i ? `<line x1="${x + 20}" x2="${x + colW - 20}" y1="${y}" y2="${y}" stroke="${RULE}"/>` : ""}
-        <text x="${x + 24}" y="${y + 50}" font-size="22" font-weight="500" fill="${MUTED}">${i + 1}</text>
+        <text x="${x + 24}" y="${y + 50}" font-size="22" font-weight="500" fill="${MUTED}">${i + from}</text>
         <rect x="${x + 52}" y="${y + 18}" width="6" height="${rowH - 36}" rx="3" fill="${onDark(r.color)}"/>
         <text x="${x + 74}" y="${y + 39}" font-size="25" font-weight="700" fill="${FG}">${esc(clip(r.name, 21))}</text>
         <text x="${x + 74}" y="${y + 66}" font-size="17" fill="${MUTED}">${esc(clip(r.where, 34))}</text>
@@ -271,7 +273,7 @@ export function listCard(o: {
     <text x="56" y="68" font-size="40" font-weight="700" fill="${FG}">${esc(o.title)}</text>
     <text x="56" y="106" font-size="21" fill="${MUTED}">${esc(o.subtitle)}</text>
     ${column(56, "HOTTEST", HOT, o.hot)}
-    ${column(56 + colW + 32, "COLDEST", COLD, o.cold)}`,
+    ${o.more ? column(56 + colW + 32, o.more.title, HOT, o.cold, o.more.from) : column(56 + colW + 32, "COLDEST", COLD, o.cold)}`,
     o.footer,
   );
 }

@@ -8,7 +8,7 @@ Most of it updates itself. This is what you do by hand, and where.
 |---|---|---|
 | Shot charts and Top 25: today's finished games | Several times a day (scheduled hourly; GitHub runs about 4) | GitHub → Actions → **Daily update** |
 | Box scores, player stats, yesterday's late games | Once a day, in the first run after 3 a.m. ET; retried by the next run if it fails | GitHub → Actions → **Daily update** |
-| X posts: yesterday's hot and cold shooters | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
+| X posts: yesterday's hottest shooters, and hot and cold teams | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
 | X posts: the day's team shot chart (a team that played yesterday) | Once a day, first run after noon ET | Same |
 
 To run either job now: Actions → pick the job → **Run workflow**. Running
@@ -81,7 +81,7 @@ See a post before it goes out; this sends nothing and saves the image
 to `tweet-previews/`:
 
 ```
-npm run tweet -- shooters                    # yesterday's hot and cold players
+npm run tweet -- shooters                    # The Hot Hand: yesterday's ten hottest shooters
 npm run tweet -- teams                       # yesterday's hot and cold teams
 npm run tweet -- shooters --date 2026-11-14
 npm run tweet -- zones                       # the week's hottest shooter from every zone (Mondays)
@@ -109,8 +109,10 @@ passed over. To stop all of it, create an empty file named
 unusual enough and it queues nothing; that is on purpose.
 
 
-Each daily post is three images: the list, then the game shot chart of
-the hottest and of the coldest. Add `--post` to send one by hand. To
+The players post (The Hot Hand) is the ten hottest shooters and the
+hottest's game shot chart; it never names a player for a cold night. The
+teams post (Hot & Cold) is the list and a game shot chart of the hottest
+and of the coldest. Add `--post` to send one by hand. To
 change the rules: the shot minimums are `MIN_SHOTS` and `MIN_TEAM_SHOTS`
 in `scripts/tweet/shooters.ts`. Each post ends
 with a link to the site; X charged 20 cents for a post with a link when
