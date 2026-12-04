@@ -33,7 +33,7 @@
  * CollegeBasketballData calls.
  */
 
-import { midRangePost } from "./tweet/finding";
+import { midRangePost, threesPost } from "./tweet/finding";
 import { findPost, type Candidate, type Posted } from "./tweet/find";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -72,9 +72,13 @@ async function main() {
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "finding") {
     // By hand only: a one-off finding from the exported data.
-    const post = midRangePost(SEASON);
+    //   npm run tweet -- finding                  mid-range share against records
+    //   npm run tweet -- finding --about threes   the top three-point shooter against whole teams
+    const about = option("--about") ?? "mid-range";
+    const post = about === "threes" ? threesPost(SEASON) : midRangePost(SEASON);
+    if ("skip" in post) return console.log(`finding: nothing to post, ${post.skip}.`);
     console.log(post.summary);
-    await send(`finding-${easternDay(new Date())}`, post.text, post.svgs);
+    await send(`finding-${about}-${easternDay(new Date())}`, post.text, post.svgs);
   }
   else if (kind === "find") await (flag("--approve") ? approveFind() : flag("--skip") ? skipFind() : find(option("--date") ?? easternDay(daysAgo(1))));
   else if (kind === "auto") await auto();
