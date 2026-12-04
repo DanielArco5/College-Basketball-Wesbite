@@ -31,7 +31,7 @@ import {
   type Day,
   type Line,
 } from "./day";
-import { gameChartCard } from "./game-chart";
+import { gameChartCard, playerShotsCard } from "./game-chart";
 import { pct } from "./render";
 import { SITE_URL } from "./x";
 
@@ -112,7 +112,7 @@ export async function weekPost(db: SupabaseClient, season: number, from: string,
         hot: hot.map(row),
         cold: cold.map(row),
       }),
-      gameChartCard({
+      playerShotsCard({
         tag: "HOTTEST SHOOTER OF THE WEEK",
         accent: HOT,
         title: best.name,
@@ -120,7 +120,6 @@ export async function weekPost(db: SupabaseClient, season: number, from: string,
         teamColor: week.teams.get(best.teamId)?.color,
         line: best,
         shots: shotsOf(week, best, "player", false),
-        d1: week.d1,
       }),
     ],
     summary: [
@@ -150,8 +149,9 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
     line: l,
   });
 
+  // A player's game is drawn shot by shot, a team's as a heat map.
   const chart = (l: Line, tag: string, accent: string) =>
-    gameChartCard({
+    (by === "player" ? playerShotsCard : gameChartCard)({
       tag,
       accent,
       title: l.name,

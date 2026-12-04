@@ -309,7 +309,7 @@ const courtDefs = `
 
 function dotsCard(night: Day, g: PlayerGame, school: string, opponent: string, color: string | null) {
   const tone = onDark(color);
-  // Makes are filled and misses are rings: told apart by shape, not by hue.
+  // Makes are filled dots and misses are Xs: told apart by shape, not by hue.
   const dots = g.shots
     .filter((s) => s.x != null && s.y != null)
     .sort((a, b) => Number(a.made) - Number(b.made))
@@ -318,7 +318,7 @@ function dotsCard(night: Day, g: PlayerGame, school: string, opponent: string, c
       const y = Math.max(8, p.sy);
       return s.made
         ? `<circle cx="${p.sx.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5" fill="${FG}" stroke="${LINE}" stroke-width="1.5"/>`
-        : `<circle cx="${p.sx.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="none" stroke="${FG}" stroke-width="2.2" opacity="0.75"/>`;
+        : `<path d="M ${(p.sx - 5.5).toFixed(1)} ${(y - 5.5).toFixed(1)} l 11 11 m 0 -11 l -11 11" stroke="${FG}" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>`;
     })
     .join("");
   const court = `
@@ -355,7 +355,7 @@ function dotsCard(night: Day, g: PlayerGame, school: string, opponent: string, c
     ${list}
     <circle cx="${px + 34}" cy="${ky}" r="9" fill="${FG}"/>
     <text x="${px + 54}" y="${ky + 6}" font-size="17" fill="${MUTED}">Made</text>
-    <circle cx="${px + 140}" cy="${ky}" r="8" fill="none" stroke="${FG}" stroke-width="2.5" opacity="0.75"/>
+    <path d="M ${px + 133} ${ky - 7} l 14 14 m 0 -14 l -14 14" stroke="${FG}" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>
     <text x="${px + 160}" y="${ky + 6}" font-size="17" fill="${MUTED}">Missed</text>`;
 
   const missing = g.shots.filter((s) => s.x == null || s.y == null).length;
