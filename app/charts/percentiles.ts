@@ -91,12 +91,12 @@ function percentile(pool: number[], v: number, low: boolean) {
   return Math.max(1, Math.min(99, Math.round(low ? 100 - pct : pct)));
 }
 
-function rows(stats: Stat[], mine: Values, pools: Map<string, number[]>): Slider[] {
+function rows(stats: Stat[], mine: Values, pools: Map<string, number[]>, kind: string, season: number): Slider[] {
   return stats.flatMap((s) => {
     const m = mine[s.key];
     if (!m) return [];
     const pct = percentile(pools.get(s.key) ?? [], m.v, !!s.low);
-    return pct == null ? [] : [{ label: s.label, group: s.group, value: s.show(m.v, m.detail), pct }];
+    return pct == null ? [] : [{ label: s.label, group: s.group, value: s.show(m.v, m.detail), pct, href: `/percentiles#${kind}/${s.key}/${season}` }];
   });
 }
 
@@ -167,7 +167,7 @@ export function playerSliders(s: Season, id: number): SliderSet | null {
   const { all, pools: p } = players(s);
   const me = all.get(id);
   if (!me) return null;
-  const list = rows(PLAYER, me.values, p);
+  const list = rows(PLAYER, me.values, p, "player", s);
   if (!list.length) return null;
   return {
     rows: list,
@@ -213,7 +213,62 @@ export function teamSliders(s: Season, id: number, side: "offense" | "defense"):
   const { all, pools: p } = teams(s, side);
   const me = all.get(id);
   if (!me) return null;
-  const list = rows(TEAM(side === "defense"), me.values, p);
+  const list = rows(TEAM(side === "defense"), me.values, p, side === "defense" ? "defense" : "team", s);
   if (!list.length) return null;
   return { rows: list, head: null, against: `all ${all.size} Division I teams`, note: null };
 }
+
+// ── Leaderboards ───────────────────────────────────────────────────
+
+export type RankedStat = {
+  key: string;
+  label: string;
+  group: string;
+  /** Who is ranked on it: "15+ attempts". Empty when the pool's own floor is the only one. */
+  floor: string;
+  /** Best first. `pct` is the same 1 to 99 the bars show. */
+  rows: { id: number; value: string; pct: number }[];
+};
+
+const FLOOR: Record<string, string> = {
+  two: `${MIN_ATTEMPTS}+ attempts`,
+  three: `${MIN_ATTEMPTS}+ attempts`,
+  ft: `${MIN_ATTEMPTS}+ attempts`,
+  efg: `${MIN_ATTEMPTS}+ field goal attempts`,
+  ts: `${MIN_ATTEMPTS}+ field goal attempts`,
+  ppp: `${MIN_POSSESSIONS}+ possessions used`,
+  toRate: `${MIN_POSSESSIONS}+ possessions used`,
+};
+
+function ranked(
+  stats: Stat[],
+  all: Map<number, { values: Values; qualifies: boolean }>,
+  p: Map<string, number[]>,
+  floors: Record<string, string>,
+): RankedStat[] {
+  return stats.map((s) => {
+    const list = [...all].flatMap(([id, a]) => {
+      const m = a.qualifies ? a.values[s.key] : undefined;
+      const pct = m && percentile(p.get(s.key) ?? [], m.v, !!s.low);
+      return m && pct != null ? [{ id, v: m.v, value: s.show(m.v, m.detail), pct }] : [];
+    });
+    list.sort((a, b) => (s.low ? a.v - b.v : b.v - a.v) || a.id - b.id);
+    return { key: s.key, label: s.label, group: s.group, floor: floors[s.key] ?? "", rows: list.map(({ id, value, pct }) => ({ id, value, pct })) };
+  });
+}
+
+/** Every player with enough minutes, ranked on each bar's number, best first. */
+export function rankedPlayers(s: Season): RankedStat[] {
+  const { all, pools: p } = players(s);
+  const shots = getQuality(s)?.minAttempts;
+  const rated = shots ? `${shots}+ shots` : "";
+  return ranked(PLAYER, all, p, { ...FLOOR, rating: rated, quality: rated, making: rated });
+}
+
+/** Every team, ranked on each bar's number for one side of the ball, best first. */
+export function rankedTeams(s: Season, side: "offense" | "defense"): RankedStat[] {
+  const { all, pools: p } = teams(s, side);
+  return ranked(TEAM(side === "defense"), all, p, {});
+}
+
+export const RANKED_MINUTES = MIN_MINUTES;

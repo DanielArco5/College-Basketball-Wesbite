@@ -23,9 +23,20 @@ export type Board = {
   bottom: BoardRow[];
 };
 
-export type BoardSeason = { season: number; label: string; live: boolean; player: Board[]; team: Board[] };
+/** Each kind's boards for one season, keyed by the kind's key. */
+export type BoardSeason = { season: number; label: string; live: boolean; boards: Record<string, Board[]> };
 
-type Kind = "player" | "team";
+/** One choice of who is ranked: players, teams, or teams' defenses. */
+export type BoardKind = {
+  key: string;
+  label: string;
+  /** "players" or "teams", for "2,804 players ranked". */
+  noun: string;
+  /** Where a name links: /player/<id> or /team/<id>, plus `suffix` ("/defense"). */
+  path: "player" | "team";
+  suffix?: string;
+};
+
 const SHORT = 25;
 
 /**
@@ -33,17 +44,29 @@ const SHORT = 25;
  * and least. The choice lives in the address after the #, so a list can
  * be linked to.
  */
-export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
-  const [kind, setKind] = useState<Kind>("player");
+export default function Leaderboard({
+  seasons,
+  kinds,
+  ends,
+  start,
+}: {
+  seasons: BoardSeason[];
+  kinds: BoardKind[];
+  /** What the two lists are called: ["Highest", "Lowest"] or ["Best", "Worst"]. */
+  ends: [string, string];
+  /** The board shown on arrival. */
+  start: string;
+}) {
+  const [kind, setKind] = useState(kinds[0].key);
   const [season, setSeason] = useState(seasons[0]?.season);
-  const [key, setKey] = useState("three");
+  const [key, setKey] = useState(start);
   const [deep, setDeep] = useState(false);
 
   // The address decides on arrival and whenever it changes.
   useEffect(() => {
     const read = () => {
       const [k, t, s] = window.location.hash.slice(1).split("/");
-      if (k !== "player" && k !== "team") return;
+      if (!kinds.some((x) => x.key === k)) return;
       setKind(k);
       if (t) setKey(t);
       if (seasons.some((x) => x.season === Number(s))) setSeason(Number(s));
@@ -51,15 +74,16 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
-  }, [seasons]);
+  }, [seasons, kinds]);
 
   const cur = seasons.find((s) => s.season === season) ?? seasons[0];
   if (!cur) return <p className="rank-note">No tendencies yet.</p>;
-  const boards = cur[kind];
+  const boards = cur.boards[kind] ?? [];
+  const who = kinds.find((k) => k.key === kind) ?? kinds[0];
   const board = boards.find((b) => b.key === key) ?? boards[0];
   if (!board) return <p className="rank-note">No tendencies yet.</p>;
 
-  const go = (k: Kind, t: string, s: number) => {
+  const go = (k: string, t: string, s: number) => {
     setKind(k);
     setKey(t);
     setSeason(s);
@@ -68,7 +92,7 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
   };
 
   const groups = [...new Set(boards.map((b) => b.group))];
-  const noun = kind === "player" ? "players" : "teams";
+  const noun = who.noun;
   const n = deep ? board.top.length : Math.min(SHORT, board.top.length);
 
   const table = (title: string, rows: BoardRow[], fromEnd: boolean) => (
@@ -78,8 +102,8 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
         <thead>
           <tr>
             <th scope="col" className="num">#</th>
-            <th scope="col">{kind === "player" ? "Player" : "Team"}</th>
-            <th scope="col" className="num" title={board.of}>Rate</th>
+            <th scope="col">{who.path === "player" ? "Player" : "Team"}</th>
+            <th scope="col" className="num" title={board.of || undefined}>{board.d1 || board.of ? "Rate" : "Value"}</th>
             <th scope="col" className="num" title="Percentile against Division I">Pctl</th>
           </tr>
         </thead>
@@ -90,7 +114,7 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
                 <span className="rank-rk">{fromEnd ? board.ranked - r[6] + 1 : r[6]}</span>
               </td>
               <td className="rank-team">
-                {r[5] ? <Link href={`/${kind}/${r[0]}#${cur.season}`}>{r[1]}</Link> : r[1]}
+                {r[5] ? <Link href={`/${who.path}/${r[0]}${who.suffix ?? ""}#${cur.season}`}>{r[1]}</Link> : r[1]}
                 <span className="ratings-team-conf">{r[2]}</span>
               </td>
               <td className="num rank-rating">{r[3] || "–"}</td>
@@ -105,17 +129,17 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
   return (
     <>
       <div className="rank-tools">
-        <div className="tb-kind" role="tablist" aria-label="Players or teams">
-          {(["player", "team"] as Kind[]).map((k) => (
+        <div className="tb-kind" role="tablist" aria-label="Who is ranked">
+          {kinds.map((k) => (
             <button
-              key={k}
+              key={k.key}
               type="button"
               role="tab"
-              aria-selected={k === kind}
-              className={k === kind ? "on" : ""}
-              onClick={() => go(k, seasons.find((s) => s.season === cur.season)![k].some((b) => b.key === board.key) ? board.key : "three", cur.season)}
+              aria-selected={k.key === kind}
+              className={k.key === kind ? "on" : ""}
+              onClick={() => go(k.key, (cur.boards[k.key] ?? []).some((b) => b.key === board.key) ? board.key : start, cur.season)}
             >
-              {k === "player" ? "Players" : "Teams"}
+              {k.label}
             </button>
           ))}
         </div>
@@ -160,15 +184,16 @@ export default function Leaderboard({ seasons }: { seasons: BoardSeason[] }) {
       <section className="tb-board" aria-label={board.label}>
         <h2>{board.label}</h2>
         <p className="tb-meta">
-          {board.of[0].toUpperCase() + board.of.slice(1)}
-          {board.d1 && <> · Division I: {board.d1}</>} · {board.ranked.toLocaleString("en-US")} {noun} ranked
+          {board.of && <>{board.of[0].toUpperCase() + board.of.slice(1)} · </>}
+          {board.d1 && <>Division I: {board.d1} · </>}
+          {board.ranked.toLocaleString("en-US")} {noun} ranked
           {board.floor && <> ({board.floor})</>} · {cur.label}
           {cur.live ? " so far" : ""}
         </p>
         {board.note && <p className="tb-meta">{board.note}</p>}
         <div className="tb-lists">
-          {table("Highest", board.top, false)}
-          {table("Lowest", board.bottom, true)}
+          {table(ends[0], board.top, false)}
+          {table(ends[1], board.bottom, true)}
         </div>
         {board.top.length > SHORT && (
           <p className="sq-more">

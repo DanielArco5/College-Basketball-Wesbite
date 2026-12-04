@@ -88,8 +88,10 @@ export function boardSeasons(): BoardSeason[] {
       season: s,
       label: seasonLabel(s),
       live: s === LIVE_SEASON,
-      player: build(PLAYER_TENDENCIES, players, file.league.player, "player"),
-      team: build(TEAM_TENDENCIES, teams, file.league.team, "team"),
+      boards: {
+        player: build(PLAYER_TENDENCIES, players, file.league.player, "player"),
+        team: build(TEAM_TENDENCIES, teams, file.league.team, "team"),
+      },
     }];
   });
 }

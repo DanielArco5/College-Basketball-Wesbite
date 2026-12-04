@@ -1,4 +1,5 @@
 import Leaderboard from "./Leaderboard";
+import LeaderTabs from "./LeaderTabs";
 import { boardSeasons } from "./build";
 import "@/app/rankings/rankings.css";
 import "@/app/shot-quality/quality.css";
@@ -15,13 +16,22 @@ export default function TendenciesPage() {
     <main className="rank">
       <header>
         <span className="rank-season">2025–26 and 2026–27</span>
-        <h1>Tendencies</h1>
+        <h1>Leaderboards</h1>
         <p className="rank-lede">
           How players and teams play, not how well. Pick a tendency to see who in Division I does it
           most and who does it least.
         </p>
+        <LeaderTabs active="tendencies" />
       </header>
-      <Leaderboard seasons={boardSeasons()} />
+      <Leaderboard
+        seasons={boardSeasons()}
+        kinds={[
+          { key: "player", label: "Players", noun: "players", path: "player" },
+          { key: "team", label: "Teams", noun: "teams", path: "team" },
+        ]}
+        ends={["Highest", "Lowest"]}
+        start="three"
+      />
       <p className="rank-note">
         The order is by percentile, which is taken after each rate is pulled toward the Division I
         rate, more so on a small sample, so a few shots can&rsquo;t top a list. The rate shown is the

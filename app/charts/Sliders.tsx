@@ -1,3 +1,4 @@
+import Link from "@/app/Link";
 import { zoneColor } from "@/lib/court";
 
 /** One bar: a number and where it stands in Division I. */
@@ -8,6 +9,8 @@ export type Slider = {
   value: string;
   /** 1 to 99. Higher is always the better end, whatever the stat. */
   pct: number;
+  /** This number's national leaderboard. */
+  href: string;
 };
 
 export type SliderSet = {
@@ -61,7 +64,9 @@ export default function Sliders({
               .filter((r) => r.group === group)
               .map((r) => (
                 <div key={r.label} className="sav-row">
-                  <span className="sav-label">{r.label}</span>
+                  <Link href={r.href} className="sav-label tend-link" title="See the best and worst in Division I">
+                    {r.label}
+                  </Link>
                   <span
                     className="sav-track"
                     role="img"

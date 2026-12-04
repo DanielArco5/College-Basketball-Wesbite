@@ -22,7 +22,7 @@ const LINKS = [
   },
   { href: "/explorer", label: "Shot Explorer", season: "2025-26 to 2026-27", ready: true },
   { href: "/shot-quality", label: "Shot quality", season: "2025-26 to 2026-27", ready: true },
-  { href: "/tendencies", label: "Tendencies", season: "2025-26 to 2026-27", ready: true },
+  { href: "/percentiles", label: "Leaderboards", season: "2025-26 to 2026-27", ready: true, also: ["/tendencies"] },
   { href: "/rankings", label: "Top 25", season: "2026-27", ready: true },
   { href: "/editorial", label: "Editorial", season: null, ready: true },
 ] as { href: string; label: string; season: string | null; ready: boolean; also?: string[] }[];
