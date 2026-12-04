@@ -408,7 +408,7 @@ function funnelCard(
       <g clip-path="url(#court)">${zoneShapes((zone) => shade(z(AREA_OF[zone])))}${courtLines(LINE)}</g>
       ${label("three", 250, 26, 18)}
       ${label("mid", 112, 196)}
-      ${label("paint", 250, 228)}
+      ${label("paint", 250, 152)}
     </g>`;
 
   const px = X0 + VIEW_W * SCALE + 32;
