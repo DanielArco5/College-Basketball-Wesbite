@@ -34,6 +34,7 @@
  */
 
 import { midRangePost, threesPost } from "./tweet/finding";
+import { drafts } from "./tweet/drafts";
 import { findPost, type Candidate, type Posted } from "./tweet/find";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,6 +71,21 @@ async function main() {
   }
   else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
+  else if (kind === "drafts") {
+    // By hand only, and never sent: a folder of captions and cards to post by hand.
+    const dir = join(process.cwd(), "tweet-previews", "drafts");
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    const all = drafts(SEASON);
+    const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    all.forEach((d, i) => {
+      const name = `${String(i + 1).padStart(2, "0")}-${slug(d.slug)}`;
+      writeFileSync(join(dir, `${name}.png`), toPng(d.svg));
+      writeFileSync(join(dir, `${name}.txt`), d.text + "\n");
+      console.log(`\n── ${name} (${xLength(d.text)}/280) ──\n${d.text}`);
+    });
+    console.log(`\n${all.length} drafts written to ${dir}. Nothing posted.`);
+  }
   else if (kind === "finding") {
     // By hand only: a one-off finding from the exported data.
     //   npm run tweet -- finding                  mid-range share against records
