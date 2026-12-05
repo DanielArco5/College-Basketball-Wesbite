@@ -138,7 +138,7 @@ export function drafts(season: number): Draft[] {
     const { r, g } = lucky;
     out.push({
       slug: `unbeaten-on-makes-${r.school}`,
-      text: [`${r.school} is ${r.wins}-0.`, `Its shot quality grades out at ${Math.round(g!.qualityRating)} out of 100, below average. Its shot-making is a ${Math.round(g!.makingRating)}.`, "Are we sure this lasts?", SITE_URL].join("\n\n"),
+      text: [`${r.school} is ${r.wins}-0 while taking worse shots than most of Division I.`, `The looks: ${Math.round(g!.qualityRating)} out of 100.\nWhat it does with them: ${Math.round(g!.makingRating)}.`, "Elite at hard shots, or a correction waiting to happen?", SITE_URL].join("\n\n"),
       svg: numberCard({
         tag: `${r.wins}-0 · NO. ${r.rk} IN OUR RATINGS`,
         title: `${r.school}: making shots it shouldn't`,
@@ -158,7 +158,7 @@ export function drafts(season: number): Draft[] {
     const { r, g } = due;
     out.push({
       slug: `unbeaten-and-due-${r.school}`,
-      text: [`${r.school} is ${r.wins}-0 with the best looks in the country.`, "It's only average at making them.", "The shooting hasn't shown up yet.", SITE_URL].join("\n\n"),
+      text: [`The scariest ${r.wins}-0 team in the country hasn't shot well yet.`, `${r.school} gets the best looks in Division I (${Math.round(g!.qualityRating)} out of 100) and is only average at making them (${Math.round(g!.makingRating)}).`, "What happens when they start falling?", SITE_URL].join("\n\n"),
       svg: numberCard({
         tag: `${r.wins}-0 · NO. ${r.rk} IN OUR RATINGS`,
         title: `${r.school}: best shots in Division I`,
@@ -184,7 +184,7 @@ export function drafts(season: number): Draft[] {
     const sum = fewest.reduce((n, t) => n + t.mid, 0);
     out.push({
       slug: "mid-range-gap",
-      text: [`${most.name} has taken ${most.mid} mid-range shots this season.`, `${fewest[0].name}, ${fewest[1].name} and ${fewest[2].name} have taken ${sum}. Combined.`, SITE_URL].join("\n\n"),
+      text: [`${most.name} has taken ${most.mid} mid-range shots this season.`, `${fewest[0].name}, ${fewest[1].name} and ${fewest[2].name} have taken ${sum}. Combined.`, "Same sport. Allegedly.", SITE_URL].join("\n\n"),
       svg: barsCard({
         title: "Same sport, different shot",
         subtitle: `Mid-range attempts this season, as of ${asOf}`,
@@ -206,7 +206,7 @@ export function drafts(season: number): Draft[] {
     const [best] = boards;
     out.push({
       slug: `offensive-rebounds-${best.name}`,
-      text: [`${best.name} gets back ${pct(best.v)} of its own misses.`, `The average Division I team gets ${pct(tend.league.team.oreb)}.`, SITE_URL].join("\n\n"),
+      text: [`A ${best.name} miss is close to a coin flip for a second chance.`, `It gets back ${pct(best.v)} of its own misses. The Division I average is ${pct(tend.league.team.oreb)}.`, "You have to stop them twice.", SITE_URL].join("\n\n"),
       svg: numberCard({
         tag: "OFFENSIVE REBOUND RATE",
         title: `${best.name} misses, ${best.name} ball`,
@@ -231,7 +231,7 @@ export function drafts(season: number): Draft[] {
   if (over.length) {
     out.push({
       slug: "more-threes-than-twos",
-      text: [`${over.length} Division I teams have attempted more threes than twos this season.`, `${over[0].name} leads: ${pct(over[0].v, 1)} of its shots are threes.`, SITE_URL].join("\n\n"),
+      text: [`We live in a world where ${over.length} Division I teams shoot more threes than twos.`, `${over[0].name} leads the way: ${pct(over[0].v, 1)} of its shots come from deep.`, SITE_URL].join("\n\n"),
       svg: barsCard({
         title: `${over.length} teams, more threes than twos`,
         subtitle: `Share of shots from three, as of ${asOf} · Division I average ${pct(tend.league.team.three ?? 0, 1)}`,
@@ -249,7 +249,7 @@ export function drafts(season: number): Draft[] {
     const [top] = losses;
     out.push({
       slug: "most-points-in-a-loss",
-      text: [`Imagine scoring ${top.g.box![2]} and losing.`, `${top.team} did, ${top.g.result!.slice(2).split("-").reverse().join("-")} to ${top.g.opponent}.`, SITE_URL].join("\n\n"),
+      text: [`Imagine scoring ${top.g.box![2]} and losing.`, `${top.team} doesn't have to. ${top.g.result!.slice(2).split("-").reverse().join("-")}, ${top.g.opponent}.`, SITE_URL].join("\n\n"),
       svg: barsCard({
         title: "Most points in a loss this season",
         subtitle: `Games between Division I teams, as of ${asOf}`,
@@ -267,7 +267,7 @@ export function drafts(season: number): Draft[] {
   if (club.length >= 2 && club.length <= 8) {
     out.push({
       slug: "high-usage-and-efficient",
-      text: [`${word(club.length)} players in Division I use 28% of their team's possessions and score 1.20 points on each one:`, club.map((p) => `${p.name} (${p.team})`).join("\n"), SITE_URL].join("\n\n"),
+      text: ["Carrying an offense is supposed to cost you efficiency.", `${word(club.length)} players in the country use 28% of their team's possessions and still score 1.20 a trip:`, club.map((p) => `${p.name} (${p.team})`).join("\n"), SITE_URL].join("\n\n"),
       svg: barsCard({
         title: `A club of ${word(club.length).toLowerCase()}`,
         subtitle: `Usage 28%+ and 1.20+ points per possession, 200+ minutes · as of ${asOf}`,
@@ -285,7 +285,7 @@ export function drafts(season: number): Draft[] {
     const p = sharp[0];
     out.push({
       slug: "50-40-90",
-      text: [`${word(sharp.length)} players are on 50/40/90 pace.`, `${names.get(p.player_id)} (${school.get(p.team_id)}) has scored the most of them: ${p.points} points on ${pct(p.fgm! / p.fga!)} shooting, ${pct(p.three_m! / p.three_a!)} from three and ${pct(p.ftm! / p.fta!)} at the line.`, SITE_URL].join("\n\n"),
+      text: ["50/40/90 is the rarest shooting line in basketball.", `${word(sharp.length)} players are on pace for it.`, `The leading scorer among them is ${names.get(p.player_id)} (${school.get(p.team_id)}): ${p.points} points on ${Math.round((100 * p.fgm!) / p.fga!)}/${Math.round((100 * p.three_m!) / p.three_a!)}/${Math.round((100 * p.ftm!) / p.fta!)}.`, SITE_URL].join("\n\n"),
       svg: barsCard({
         title: "50/40/90 watch",
         subtitle: `50% from the field, 40% from three, 90% at the line · as of ${asOf}`,

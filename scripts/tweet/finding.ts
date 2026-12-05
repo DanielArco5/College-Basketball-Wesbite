@@ -131,7 +131,8 @@ export function threesPost(season: number) {
   const count = fewer.length === 1 ? "One Division I team has" : `${numberWord(fewer.length)} Division I teams have`;
   const text = [
     `${best.name} (${school}) has made ${best.makes} threes in ${games} games.`,
-    `${count} made fewer. As a whole team.`,
+    `${count} made fewer.`,
+    `Not ${fewer.length} players. ${fewer.length === 1 ? "A whole team" : `${fewer.length} teams`}.`,
     SITE_URL,
   ].join("\n\n");
 
