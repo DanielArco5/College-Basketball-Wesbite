@@ -176,11 +176,22 @@ const EM_HOME_EDGE = 3.5;
 /**
  * How much the record counts, at most: the share of the final rating
  * taken from wins above expectation once a team has played many games.
- * This is the one setting here that is a judgment and not a fit. A model
- * built only to predict the next game has no reason to care who actually
- * won; a ranking does.
+ * This and RESULTS_GAMES are the two settings here that are a judgment
+ * and not a fit. A model built only to predict the next game has no
+ * reason to care who actually won; a ranking does.
+ *
+ * Raised from 0.35 (Dec 5, 2026): at that level a 4-4 team could sit in
+ * the top 50 on its preseason picture and conference alone. The model
+ * itself is untouched, so its held-out error is the same.
  */
-const RESULTS_SHARE = 0.35;
+const RESULTS_SHARE = 0.5;
+/**
+ * How fast the record comes to count: it has half its full share after
+ * this many games. It used to wait on the preseason picture fading
+ * (PRIOR_GRID), which a month in still left the record a small part of
+ * the rating.
+ */
+const RESULTS_GAMES = 4;
 /** The "borderline Top 25 team" results are measured against: the average of these ranks. */
 const BUBBLE_RANKS = [21, 30] as const;
 /** Candidates for how many games the preseason picture is worth; the best predictor wins. */
@@ -890,9 +901,14 @@ async function main() {
   const spreadOf = (xs: number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
   const resumeScale = spreadOf(resume.wab) > 0 ? spreadOf(modelRating) / spreadOf(resume.wab) : 0;
   const resumePoints = resume.wab.map((w) => mean(modelRating) + (w - mean(resume.wab)) * resumeScale);
-  // The record counts for more as it gets longer: the share grows with
-  // games played exactly as the preseason picture fades.
-  const resultsShare = rows.map((_, i) => (model ? RESULTS_SHARE * (1 - model.trust[i]) : 0));
+  // The record counts for more as it gets longer: half its full share
+  // after RESULTS_GAMES games. Games played are read back from the
+  // model's trust in the preseason picture, priorGames / (priorGames + games).
+  const resultsShare = rows.map((_, i) => {
+    if (!model) return 0;
+    const played = model.priorGames * (1 / model.trust[i] - 1);
+    return (RESULTS_SHARE * played) / (played + RESULTS_GAMES);
+  });
   const blendedRating = modelRating.map((r, i) => (1 - resultsShare[i]) * r + resultsShare[i] * resumePoints[i]);
   const rating = blendedRating.map((r) => r - mean(blendedRating));
   const scores = rating;
@@ -946,6 +962,7 @@ async function main() {
           home_edge: round(model.weights.beta[0], 2),
           prior_games: model.priorGames,
           results_share: RESULTS_SHARE,
+          results_games: RESULTS_GAMES,
           bubble_rating: round(resume.bubble, 1),
           weight_penalty: model.weights.penalty,
           margin_cap: round(soFar.cap, 1),

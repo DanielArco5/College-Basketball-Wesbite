@@ -221,6 +221,7 @@ type ModelInfo = {
   prior_games: number;
   /** The most the record can count, as a share of the rating. */
   results_share?: number;
+  results_games?: number;
   cv_error: number;
   cv_previous: number;
   cv_baseline: number;
@@ -445,19 +446,18 @@ export function FormulaMethod({ formula }: { formula: Formula }) {
         unbeaten team with good wins is pushed up.
       </p>
       <code className="rank-eq">
-        {"final rating = (1 - s) x model rating  +  s x record rating\n\ns = share x (1 - trust)"}
+        {`final rating = (1 - s) x model rating  +  s x record rating\n\ns = share x games / (games + ${m?.results_games ?? 4})`}
       </code>
       <p>
         The record rating is wins above expectation put on the same scale as the model&rsquo;s
-        ratings (same average, same spread). The share s grows with games played, exactly as the
-        preseason picture fades: a record of three games says little, a record of twenty says a
-        lot.{" "}
+        ratings (same average, same spread). The share s grows with games played: a record of three
+        games says little, a record of twenty says a lot.{" "}
         {m?.results_share
           ? `At most, the record is ${Math.round(100 * m.results_share)} percent of a team's rating. `
           : ""}
-        That ceiling is the one number in the whole ranking that is our judgment and not a fit:
-        how much winning should count is a question about what a ranking is for, and no data
-        settles it.
+        That ceiling, and how quickly the record reaches it, are the only numbers in the whole
+        ranking that are our judgment and not a fit: how much winning should count is a question
+        about what a ranking is for, and no data settles it.
       </p>
 
       <h3>The preseason inputs</h3>
