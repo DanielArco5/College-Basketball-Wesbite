@@ -158,7 +158,7 @@ export function threesPost(season: number) {
     (fewer.length > SHOW ? `The ${SHOW} closest of ${fewer.length} teams with fewer.  ·  ` : "Every Division I team with fewer.  ·  ") +
       "collegebasketballtalk.com",
   );
-  const summary = [`${best.name} (${school}): ${best.makes}-${best.attempts} from three in ${games} games`,
+  const summary = [`${best.name} (${school}): ${best.makes}/${best.attempts} from three in ${games} games`,
     `${fewer.length} teams with fewer:`, ...fewer.map((t) => `  ${t.makes}  ${t.school} (${t.games} games)`)].join("\n");
   return { text, svgs: [svg], summary };
 }

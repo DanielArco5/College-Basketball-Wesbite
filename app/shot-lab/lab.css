@@ -99,3 +99,22 @@
   .lab-courts { grid-template-columns: minmax(0, 1fr); }
   .lab-main { order: -1; }
 }
+
+/* Shot share, FG% or points per shot. */
+.lab-modes { display: inline-flex; margin: 1.75rem 0 0; border: 1px solid #3A3028; border-radius: 4px; overflow: hidden; }
+.lab-modes button {
+  padding: 0.45rem 1rem;
+  border: 0;
+  border-right: 1px solid #3A3028;
+  background: var(--panel);
+  color: var(--ink-dim);
+  font: inherit;
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.lab-modes button:last-child { border-right: 0; }
+.lab-modes button:hover { color: var(--ink); }
+.lab-modes button.on { background: var(--accent-warm); color: #14100D; font-weight: 600; }
+.lab-modes button:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: -2px; }
+.lab-modes + .lab-courts { margin-top: 1.25rem; }

@@ -83,7 +83,7 @@ export async function zonesPost(
     new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const when = week ? "The week's" : `${weekday(day)}'s`;
   const lines = (withTeam: boolean) =>
-    leaders.map((l) => `${AREA[l.area].short}: ${l.name}${withTeam ? ` (${short(l.teamId)})` : ""} ${l.made}-${l.att}`);
+    leaders.map((l) => `${AREA[l.area].short}: ${l.name}${withTeam ? ` (${short(l.teamId)})` : ""} ${l.made}/${l.att}`);
   const text = (withTeam: boolean) =>
     [
       `${when} hottest shooter from every zone in D1${week ? ` (${shortDay(from)} to ${shortDay(day)})` : ""}`,
@@ -100,7 +100,7 @@ export async function zonesPost(
     summary: [
       `${week ? `${from} to ${day}` : day}: ${data.gameIds.length} games`,
       ...leaders.map(
-        (l) => `  ${AREA[l.area].label.padEnd(22)} ${pct(l.made / l.att, 0).padStart(4)}  ${l.name} (${short(l.teamId)}) ${l.made}-${l.att}`,
+        (l) => `  ${AREA[l.area].label.padEnd(22)} ${pct(l.made / l.att, 0).padStart(4)}  ${l.name} (${short(l.teamId)}) ${l.made}/${l.att}`,
       ),
     ].join("\n"),
   };
@@ -127,7 +127,7 @@ function listCard(data: Day, leaders: Leader[], day: string, week: boolean, shor
       <text x="${x + 352}" y="${y + 42}" font-size="27" font-weight="700" fill="${FG}">${esc(clip(l.name, 26))}</text>
       <text x="${x + 352}" y="${y + 69}" font-size="17" fill="${MUTED}">${esc(clip(where, 44))}</text>
       <text x="${x + w - 28}" y="${y + 42}" font-size="27" font-weight="700" fill="${HOT}" text-anchor="end">${pct(l.made / l.att, 0)}</text>
-      <text x="${x + w - 28}" y="${y + 69}" font-size="17" fill="${MUTED}" text-anchor="end">${l.made}-${l.att}</text>`;
+      <text x="${x + w - 28}" y="${y + 69}" font-size="17" fill="${MUTED}" text-anchor="end">${l.made}/${l.att}</text>`;
     })
     .join("");
   return frame(

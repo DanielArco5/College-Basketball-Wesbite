@@ -9,7 +9,7 @@
  * all but a line or two a night.
  *
  * Ranked by effective field goal percentage, (FGM + 0.5 x 3PM) / FGA, so
- * 6-for-10 on threes outranks 6-for-10 on layups. Free throws aren't in
+ * 6/10 on threes outranks 6/10 on layups. Free throws aren't in
  * it. Ties go to whoever took more shots.
  */
 
@@ -126,9 +126,9 @@ export function coldest(all: Line[]) {
   return [...all].sort((a, b) => a.efg - b.efg || b.fga - a.fga).slice(0, LIST);
 }
 
-/** "10-12 FG, 8-9 from three" */
+/** "10/12 FG, 8/9 from three" */
 export function lineText(l: Line) {
-  return `${l.fgm}-${l.fga} FG` + (l.threeA ? `, ${l.threeM}-${l.threeA} from three` : "");
+  return `${l.fgm}/${l.fga} FG` + (l.threeA ? `, ${l.threeM}/${l.threeA} from three` : "");
 }
 
 /** The shots behind one line, for its chart. */
@@ -248,7 +248,7 @@ export function listCard(o: {
       .map((r, i) => {
         const y = top + 52 + i * rowH;
         const l = r.line;
-        const split = `${l.fgm}-${l.fga} FG` + (l.threeA ? `  ·  ${l.threeM}-${l.threeA} 3PT` : "");
+        const split = `${l.fgm}/${l.fga} FG` + (l.threeA ? `  ·  ${l.threeM}/${l.threeA} 3PT` : "");
         return `
         ${i ? `<line x1="${x + 20}" x2="${x + colW - 20}" y1="${y}" y2="${y}" stroke="${RULE}"/>` : ""}
         <text x="${x + 24}" y="${y + 50}" font-size="22" font-weight="500" fill="${MUTED}">${i + from}</text>

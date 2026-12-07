@@ -288,7 +288,7 @@ function Method({ ranking }: { ranking: Ranking }) {
           <article>
             <h3>Small samples lie, so they&rsquo;re pulled toward average</h3>
             <p>
-              A player who goes 2-for-4 from the corner has shot 50 percent,
+              A player who goes 2/4 from the corner has shot 50 percent,
               and a chart that paints him bright red is lying to you. Every
               rate here is pulled toward the Division I average by an amount
               fitted to how much players actually differ in that zone —

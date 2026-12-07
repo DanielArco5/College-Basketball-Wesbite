@@ -162,7 +162,7 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
       d1: day.d1,
     });
   const noun = by === "player" ? "SHOOTER" : "SHOOTING TEAM";
-  const made = (l: Line) => `${l.fgm}-${l.fga}`;
+  const made = (l: Line) => `${l.fgm}/${l.fga}`;
 
   if (by === "player") {
     // Ten deep, hot only.
@@ -177,7 +177,7 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
         `THE HOT HAND 🔥 ${weekday(day.day)}`,
         "",
         `${best.name} (${short(best.teamId)}): ` +
-          (best.threeA ? `${best.threeM}-${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
+          (best.threeA ? `${best.threeM}/${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
           (opp ? ` against ${opp}.` : "."),
         "",
         outshot
@@ -206,7 +206,7 @@ function build(day: Day, by: "player" | "team"): DayPost | { skip: string } {
     };
   }
 
-  const teamLine = (l: Line) => `${l.name}: ${made(l)}` + (l.threeA ? `, ${l.threeM}-${l.threeA} from three` : "") + (vs(l) ? ` ${vs(l)}` : "");
+  const teamLine = (l: Line) => `${l.name}: ${made(l)}` + (l.threeA ? `, ${l.threeM}/${l.threeA} from three` : "") + (vs(l) ? ` ${vs(l)}` : "");
   return {
     text: [
       `HOT & COLD ${weekday(day.day)}`,

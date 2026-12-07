@@ -98,15 +98,15 @@ export default function GameLog({
                   </td>
                   <td className={g.result?.startsWith("W") ? "game-log-w" : "game-log-l"}>{g.result ?? ""}</td>
                   <td className="num">
-                    {g.fgm}-{g.fga}
+                    {g.fgm}/{g.fga}
                   </td>
                   <td className="num">{pct(g.fgm, g.fga)}</td>
                   <td className="num">
-                    {g.threeM}-{g.threeA}
+                    {g.threeM}/{g.threeA}
                   </td>
                   <td className="num">{points}</td>
                   <td className="num">{g.expected.toFixed(1)}</td>
-                  {boxed && <td className="num">{g.fta === null ? "" : `${g.ftm}-${g.fta}`}</td>}
+                  {boxed && <td className="num">{g.fta === null ? "" : `${g.ftm}/${g.fta}`}</td>}
                   {boxed && <td className="num">{g.fta ? pct(g.ftm ?? 0, g.fta) : g.fta === 0 ? "–" : ""}</td>}
                   {boxed && <td className="num">{g.points ?? ""}</td>}
                   {paced && (

@@ -115,9 +115,9 @@ export function gameChartCard(o: {
   const twoM = l.fgm - l.threeM;
   const twoA = l.fga - l.threeA;
   const stats: [string, string][] = [
-    ["Field goals", `${l.fgm}-${l.fga}`],
-    ["Twos", `${twoM}-${twoA}`],
-    ["Threes", `${l.threeM}-${l.threeA}`],
+    ["Field goals", `${l.fgm}/${l.fga}`],
+    ["Twos", `${twoM}/${twoA}`],
+    ["Threes", `${l.threeM}/${l.threeA}`],
     ["Points on field goals", `${2 * twoM + 3 * l.threeM}`],
   ];
   const rows = stats
@@ -216,9 +216,9 @@ export function playerShotsCard(o: {
   const twoM = l.fgm - l.threeM;
   const twoA = l.fga - l.threeA;
   const stats: [string, string][] = [
-    ["Field goals", `${l.fgm}-${l.fga}`],
-    ["Twos", `${twoM}-${twoA}`],
-    ["Threes", `${l.threeM}-${l.threeA}`],
+    ["Field goals", `${l.fgm}/${l.fga}`],
+    ["Twos", `${twoM}/${twoA}`],
+    ["Threes", `${l.threeM}/${l.threeA}`],
     ["Points on field goals", `${2 * twoM + 3 * l.threeM}`],
   ];
   const rows = stats

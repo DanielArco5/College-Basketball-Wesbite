@@ -335,8 +335,8 @@ function dotsCard(night: Day, g: PlayerGame, school: string, opponent: string, c
   const rows: [string, string][] = [
     ["Points on field goals", String(g.points)],
     ["Worth at D1 rates", g.expected.toFixed(1)],
-    ["Field goals", `${made}-${g.shots.length}`],
-    ["Threes", `${threes.filter((s) => s.made).length}-${threes.length}`],
+    ["Field goals", `${made}/${g.shots.length}`],
+    ["Threes", `${threes.filter((s) => s.made).length}/${threes.length}`],
   ];
   const list = rows
     .map(([name, v], i) => {

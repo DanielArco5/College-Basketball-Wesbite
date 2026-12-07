@@ -25,11 +25,14 @@ export default function ShotLabPage() {
       </header>
       <Lab seasons={seasons} start={start} />
       <p className="rank-note">
-        Every number is a share of shots, not how well they go in: this is about style. A zone is
-        marked when a team is at least a tenth above or below the Division I share there. It
-        describes two seasons of habits meeting, not a prediction of the game: a defense that has
-        played three-happy opponents will look like one that gives up threes, and neither team is
-        adjusted for its schedule. Rim and paint are charted a little differently from arena to
+        Three views of the same matchup. Shot share is style: where the shots come from, marked
+        when a team is at least a tenth above or below the Division I share. FG% and points per
+        shot are results: what the offense makes in each zone beside what the defense allows there,
+        marked when a team is about a twelfth better or worse than Division I, and only where both
+        have at least 15 shots. A three is worth three points and everything else two, so the two
+        results views always agree on where the clashes are. It describes habits meeting, not a
+        prediction of the game: neither team is adjusted for its schedule, and early in a season a
+        zone's FG% rests on few shots. Rim and paint are charted a little differently from arena to
         arena, so read those two together.
       </p>
     </main>
