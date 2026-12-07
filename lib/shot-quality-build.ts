@@ -33,6 +33,8 @@ export type RawShot = {
   x: number | null;
   y: number | null;
   seconds_remaining: number | null;
+  /** Whether a make was assisted; only ever recorded on makes. */
+  assisted?: boolean;
 };
 
 /** One side of the ball for one team. Per-shot figures are in points. */
@@ -70,9 +72,22 @@ export type PlayerQuality = {
   quality: number;
   making: number;
   total: number;
+  /**
+   * 0 to 100: shot making, volume, shot quality and self-creation
+   * together (PLAYER_WEIGHTS). Not points per shot: that alone ranks
+   * whoever dunks most.
+   */
   rating: number;
   qualityRating: number;
   makingRating: number;
+  /** How many shots he takes: field goal attempts per team game, 0 to 100. */
+  volumeRating: number;
+  /** How many of his makes he gets on his own: the unassisted share, 0 to 100. */
+  creationRating: number;
+  /** Field goal attempts per team game. */
+  perGame: number;
+  /** Share of his makes that were unassisted; null with no makes. */
+  unassisted: number | null;
   /** Points scored beyond what an average Division I shot diet would give on as many shots. */
   added: number;
   /** Among players with at least minAttempts; null below that. */
@@ -178,6 +193,21 @@ function calibration(shots: Shot[], games: number[]): { gap: number; n: number }
   return { gap: 100 * gap, n: test.length };
 }
 
+/**
+ * What a player's shot rating is made of. Points per shot alone (looks
+ * plus makes) put big men who only dunk at the top of Division I: the
+ * easiest shots are worth the most, and nothing asked how many he takes
+ * or who made them possible. So the rating also counts how many shots he
+ * takes and how many of his makes he creates himself, and leans on what
+ * he does with a shot more than on which shots he gets.
+ *
+ * These four numbers are a judgment, not a fit: there is no outcome to
+ * fit "best shooter" against. They add to 1.
+ */
+export const PLAYER_WEIGHTS = { making: 0.4, volume: 0.25, quality: 0.2, creation: 0.15 };
+/** Makes' worth of the Division I unassisted share added to every player before his own is read. */
+const CREATION_MAKES = 10;
+
 export function buildQuality(
   rows: RawShot[],
   opts: {
@@ -265,6 +295,8 @@ export function buildQuality(
   const adjQ = new Map<number, number>();
   const adjM = new Map<number, number>();
   const gamesOf = new Map<number, Set<number>>();
+  /** Per player: makes, and the makes nobody assisted. */
+  const created = new Map<number, [number, number]>();
   rows.forEach((r, i) => {
     if (!rated(r)) return;
     let g = gamesOf.get(r.team_id);
@@ -274,6 +306,12 @@ export function buildQuality(
     let t = tallies.get(r.player_id);
     if (!t) tallies.set(r.player_id, (t = emptyTally()));
     addShot(t, r.score_value === 3 ? 3 : 2, r.made, chance[i]);
+    if (r.made) {
+      const c = created.get(r.player_id) ?? [0, 0];
+      c[0]++;
+      if (!r.assisted) c[1]++;
+      created.set(r.player_id, c);
+    }
     adjQ.set(r.player_id, (adjQ.get(r.player_id) ?? 0) + (defQuality.get(r.opponent_id) ?? 0));
     adjM.set(r.player_id, (adjM.get(r.player_id) ?? 0) + (defMaking.get(r.opponent_id) ?? 0));
   });
@@ -302,17 +340,48 @@ export function buildQuality(
   const qualified = [...tallies].filter(([, t]) => t.n >= minAttempts).map(([k]) => k);
   const qOnes = qualified.map(() => 1);
   const pTotal = (k: number) => q.value.get(k)! + m.value.get(k)!;
+
+  // Volume: shots per game his team has played, on a square-root scale so
+  // the gap between 4 and 8 a game counts for more than 14 to 18.
+  const perGame = (k: number) => tallies.get(k)!.n / Math.max(gamesOf.get(opts.players.get(k)!.team_id)?.size ?? 1, 1);
+  const volume = (k: number) => Math.sqrt(perGame(k));
+  // Creation: the share of his makes nobody assisted, pulled toward the
+  // Division I share while he has few makes.
+  let makes = 0;
+  let alone = 0;
+  for (const [n, u] of created.values()) {
+    makes += n;
+    alone += u;
+  }
+  const leagueAlone = makes ? alone / makes : 0;
+  const creation = (k: number) => {
+    const [n, u] = created.get(k) ?? [0, 0];
+    return (u + CREATION_MAKES * leagueAlone) / (n + CREATION_MAKES);
+  };
+
   const pScale = {
     total: scale(qualified.map(pTotal), qOnes),
     quality: scale(qualified.map((k) => q.value.get(k)!), qOnes),
     making: scale(qualified.map((k) => m.value.get(k)!), qOnes),
+    volume: scale(qualified.map(volume), qOnes),
+    creation: scale(qualified.map(creation), qOnes),
   };
-  const pRank = new Map([...qualified].sort((a, b) => pTotal(b) - pTotal(a)).map((k, i) => [k, i + 1]));
+  // The rating: the four parts, each already on the same 0 to 100 scale
+  // (50 the average ranked player, 10 points a standard deviation),
+  // weighted and put back on that scale.
+  const blend = (k: number) =>
+    PLAYER_WEIGHTS.making * pScale.making(m.value.get(k)!) +
+    PLAYER_WEIGHTS.volume * pScale.volume(volume(k)) +
+    PLAYER_WEIGHTS.quality * pScale.quality(q.value.get(k)!) +
+    PLAYER_WEIGHTS.creation * pScale.creation(creation(k));
+  const rate = scale(qualified.map(blend), qOnes);
+  const pRank = new Map([...qualified].sort((a, b) => blend(b) - blend(a)).map((k, i) => [k, i + 1]));
   const playerRows: PlayerQuality[] = [...tallies]
     .filter(([, t]) => t.n >= 10)
     .map(([k, t]) => {
       const who = opts.players.get(k)!;
       const total = pTotal(k);
+      const [n, u] = created.get(k) ?? [0, 0];
       return {
         player_id: k,
         name: who.name,
@@ -321,14 +390,18 @@ export function buildQuality(
         quality: round(q.value.get(k)!, 4),
         making: round(m.value.get(k)!, 4),
         total: round(total, 4),
-        rating: round(pScale.total(total), 1),
+        rating: round(rate(blend(k)), 1),
         qualityRating: round(pScale.quality(q.value.get(k)!), 1),
         makingRating: round(pScale.making(m.value.get(k)!), 1),
+        volumeRating: round(pScale.volume(volume(k)), 1),
+        creationRating: round(pScale.creation(creation(k)), 1),
+        perGame: round(perGame(k), 1),
+        unassisted: n ? round(u / n, 3) : null,
         added: round(t.n * (total - leagueTotal), 1),
         rank: pRank.get(k) ?? null,
       };
     })
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => b.rating - a.rating || b.total - a.total);
 
   // ── Does it hold up? ───────────────────────────────────────────
   const cal = calibration(shots, rows.map((r) => r.game_id));

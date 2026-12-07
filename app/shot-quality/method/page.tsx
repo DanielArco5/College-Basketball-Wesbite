@@ -3,6 +3,7 @@ import { FINISHED_SEASON, LIVE_SEASON, getQuality, seasonLabel } from "@/lib/sta
 import { QualityHeader } from "../bits";
 import "@/app/rankings/rankings.css";
 import "../quality.css";
+import { PLAYER_WEIGHTS } from "@/lib/shot-quality-build";
 
 export const metadata = {
   title: "How shot quality works",
@@ -385,7 +386,29 @@ export default function ShotQualityMethod() {
           shots allowed, with the scale flipped so that higher is always better. A team&rsquo;s
           overall rating is its offense minus what its defense allows, put on the same scale.
         </p>
-        <p>For players there is also a total, because a rating per shot ignores how many he takes:</p>
+        <p>
+          A player&rsquo;s rating is not his points per shot. Scored that way, the top of Division
+          I is big men who only dunk: the easiest shots are worth the most, and nothing asks how
+          many he takes or who made them possible. So a player&rsquo;s rating puts four things
+          together, each on the same 0 to 100 scale:
+        </p>
+        <code className="sq-eq">
+          {`player rating = ${PLAYER_WEIGHTS.making} x Makes + ${PLAYER_WEIGHTS.volume} x Volume + ${PLAYER_WEIGHTS.quality} x Looks + ${PLAYER_WEIGHTS.creation} x Creates`}
+        </code>
+        <Vars
+          rows={[
+            ["Makes", "M: points scored beyond what his shots were worth. What he does with a shot counts most."],
+            ["Volume", "His shots per game his team has played, on a square-root scale. A scorer who carries an offense faces the defense's attention on every one."],
+            ["Looks", "Q: how good his shots are. It still counts, but less: a big man's looks are mostly made for him."],
+            ["Creates", "The share of his makes nobody assisted, pulled toward the Division I share while he has few makes."],
+          ]}
+        />
+        <Plain>
+          these four weights are our judgment, not something fitted: there is no result to test
+          &ldquo;best shooter&rdquo; against. Each part is shown in its own column so you can
+          sort by the one you care about.
+        </Plain>
+        <p>There is also a total, because a rating says nothing about how many points it was worth:</p>
         <code className="sq-eq">{"points added = n x (Q + M - Division I average points per shot)"}</code>
         <Vars
           rows={[

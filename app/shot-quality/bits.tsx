@@ -107,6 +107,8 @@ export function playerSeasons(): PlayerSeason[] {
           Math.round(p.rating),
           Math.round(p.qualityRating),
           Math.round(p.makingRating),
+          Math.round(p.volumeRating ?? 50),
+          Math.round(p.creationRating ?? 50),
           p.shots,
           Math.round(p.quality * 100) / 100,
           p.added,

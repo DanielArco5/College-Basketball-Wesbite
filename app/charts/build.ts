@@ -8,6 +8,7 @@ import {
   getLeagueJumpers,
   getLeagueTotals,
   getPlayer,
+  getPlayerBox,
   getPlayerGames,
   getPlayerQuality,
   getQuality,
@@ -361,6 +362,7 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
       quality: playerQuality(s, id),
       eff: effView(s, getEfficiency(s)?.players[id]),
       usage: usageOf(s, team?.id, id),
+      box: getPlayerBox(s, id).map((row) => without(row, "player_id", "team_id")),
       games: gamesForPlayer(s, id),
       // A player's shots already carry their game; no second file.
       gamesUrl: null,
@@ -406,6 +408,7 @@ export function teamPage(
       quality: teamQuality(s, id, side),
       eff: effView(s, getEfficiency(s)?.teams[id]?.[side]),
       usage: null,
+      box: [],
       games: gamesFor(s, id, side),
       gamesUrl: `/data/${s}/games/team-${id}.json`,
       shotsUrl: `/data/${s}/shots/team-${side === "defense" ? "def-" : ""}${id}.json`,

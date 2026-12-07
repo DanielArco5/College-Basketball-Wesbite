@@ -21,6 +21,7 @@ import Sliders, { type SliderSet } from "./Sliders";
 import Tendencies, { type TendencySet } from "./Tendencies";
 import QualityStrip, { type QualityLine } from "./QualityStrip";
 import Roster, { type RosterSeason } from "./Roster";
+import PlayerStats, { type BoxRow } from "./PlayerStats";
 import ShotChart, { ZoneLegend, type ZoneStat } from "./ShotChart";
 import ShotDots, { type Dot } from "./ShotDots";
 import ShotMix, { type LeagueTotals, type SeasonTotals } from "./ShotMix";
@@ -48,6 +49,8 @@ export type SeasonData = {
   eff: EffView | null;
   /** A player's usage rate, 0 to 1; null for a team or under 100 minutes. */
   usage: number | null;
+  /** Box-score rows, one per team he played for; players only. */
+  box: BoxRow[];
   /** The static file of this season's shot locations, as [x, y, made, value x 100]. */
   shotsUrl: string;
   /** Set when that file holds several players' shots: this one's key in it. */
@@ -437,6 +440,8 @@ export default function ChartView({
       )}
 
       {/* The numbers sit under the chart, never above it. */}
+      {mode === "player" && !game && <PlayerStats rows={cur.box} seasonLabel={cur.label} />}
+
       {cur.sliders && <Sliders set={cur.sliders} seasonLabel={cur.label} side={side} />}
 
       {cur.quality && <QualityStrip line={cur.quality} seasonLabel={cur.label} live={cur.live} />}

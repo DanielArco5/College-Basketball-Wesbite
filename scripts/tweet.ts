@@ -84,7 +84,40 @@ async function main() {
       writeFileSync(join(dir, `${name}.txt`), d.text + "\n");
       console.log(`\n── ${name} (${xLength(d.text)}/280) ──\n${d.text}`);
     });
-    console.log(`\n${all.length} drafts written to ${dir}. Nothing posted.`);
+    // One file to paste into a chat with Claude: the brief, then every draft.
+    const brief = [
+      "# CBB Talk: post drafts to sharpen",
+      "",
+      `Generated ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" })} from collegebasketballtalk.com's own data. Every number below is computed, not remembered: keep the numbers exactly as written.`,
+      "",
+      "## What I want from you",
+      "",
+      "Rewrite each draft below into two or three stronger versions for X (Twitter). Keep what is true, improve the hook.",
+      "",
+      "## The account",
+      "",
+      "- @Cbbtalkdotcom, the account of collegebasketballtalk.com: shot charts, shot quality and ratings for Division I men's basketball.",
+      "- Each post goes out with one image (named beside each draft) and ends with the site link.",
+      "",
+      "## Rules",
+      "",
+      "- 280 characters at most, link included. Short beats long; the image carries the detail.",
+      "- One number against one comparison. Lead with the finding, not the method.",
+      "- Do not change, round differently or add any number, record or name. If a line needs a fact that is not here, leave it out.",
+      "- Nothing unkind about a player by name. Teams are fair game.",
+      "- Do not claim what shot data cannot see: intent, play types, injuries, effort.",
+      "- No hashtags, no emoji strings, no 'BREAKING'. Plain, confident, a little dry.",
+      "- Formats that have worked for accounts like this: a loaded question, 'Imagine...', 'We live in a world where...', one player against a whole team, a small club, a deadpan last line.",
+      "",
+      "## Drafts",
+      "",
+    ];
+    const body = all.flatMap((d, i) => {
+      const name = `${String(i + 1).padStart(2, "0")}-${slug(d.slug)}`;
+      return [`### ${i + 1}. ${d.slug.replace(/-/g, " ")}`, "", `Image: ${name}.png`, "", "```", d.text, "```", ""];
+    });
+    writeFileSync(join(dir, "drafts-for-claude.md"), [...brief, ...body].join("\n"));
+    console.log(`\n${all.length} drafts written to ${dir}, with drafts-for-claude.md to paste into a chat. Nothing posted.`);
   }
   else if (kind === "finding") {
     // By hand only: a one-off finding from the exported data.

@@ -4,10 +4,10 @@ import Link from "@/app/Link";
 import { useState } from "react";
 
 /**
- * id, name, team, rank, rating, quality rating, making rating, shots,
- * expected points per shot, points added.
+ * id, name, team, rank, rating, quality rating, making rating, volume
+ * rating, creation rating, shots, expected points per shot, points added.
  */
-export type PlayerRow = [number, string, string, number, number, number, number, number, number, number];
+export type PlayerRow = [number, string, string, number, number, number, number, number, number, number, number, number];
 
 export type PlayerSeason = {
   season: number;
@@ -18,12 +18,14 @@ export type PlayerSeason = {
 };
 
 const COLUMNS: { at: number; label: string; title: string }[] = [
-  { at: 4, label: "Rating", title: "Points per shot this player is good for, on a 0-100 scale. 50 is the average ranked player; every 10 points is one standard deviation" },
+  { at: 4, label: "Rating", title: "Shot making, volume, looks and self-creation together, on a 0-100 scale. 50 is the average ranked player; every 10 points is one standard deviation" },
+  { at: 6, label: "Makes", title: "Shot making: points scored beyond what his shots were worth. The largest part of the rating" },
+  { at: 7, label: "Volume", title: "How many shots he takes: field goal attempts per team game" },
   { at: 5, label: "Looks", title: "Shot quality: the average value of the shots he takes" },
-  { at: 6, label: "Makes", title: "Shot making: points scored beyond what those shots were worth" },
-  { at: 7, label: "Shots", title: "Field goal attempts in games between Division I teams" },
-  { at: 8, label: "Pts/shot", title: "Expected points per shot, from the looks alone" },
-  { at: 9, label: "Added", title: "Points beyond what an average Division I shot diet gives on as many shots" },
+  { at: 8, label: "Creates", title: "How many of his makes he gets on his own: the share nobody assisted" },
+  { at: 9, label: "Shots", title: "Field goal attempts in games between Division I teams" },
+  { at: 10, label: "Pts/shot", title: "Expected points per shot, from the looks alone" },
+  { at: 11, label: "Added", title: "Points beyond what an average Division I shot diet gives on as many shots" },
 ];
 
 const STEP = 100;
@@ -114,13 +116,15 @@ export default function PlayersTable({ seasons }: { seasons: PlayerSeason[] }) {
                   <span className="ratings-team-conf">{r[2]}</span>
                 </td>
                 <td className="num rank-rating">{r[4]}</td>
-                <td className="num">{r[5]}</td>
                 <td className="num">{r[6]}</td>
                 <td className="num">{r[7]}</td>
-                <td className="num">{r[8].toFixed(2)}</td>
+                <td className="num">{r[5]}</td>
+                <td className="num">{r[8]}</td>
+                <td className="num">{r[9]}</td>
+                <td className="num">{r[10].toFixed(2)}</td>
                 <td className="num">
-                  {r[9] > 0 ? "+" : ""}
-                  {r[9].toFixed(1)}
+                  {r[11] > 0 ? "+" : ""}
+                  {r[11].toFixed(1)}
                 </td>
               </tr>
             ))}
