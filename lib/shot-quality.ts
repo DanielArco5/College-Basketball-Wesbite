@@ -91,7 +91,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * (straight on) to 1 (along the baseline), so every column is of similar
  * size and the fit is well conditioned.
  *
- * Tips ignore location: every one is charted at the rim.
+ * Tips ignore location: every one is charted at the rim. Layups ignore
+ * it too (see below): where one is charted says more about the arena
+ * than about the shot.
  */
 export function features(s: Shot, out = new Float64Array(P)): Float64Array {
   out.fill(0);
@@ -110,13 +112,15 @@ export function features(s: Shot, out = new Float64Array(P)): Float64Array {
     if (located) out[21] = clamp(dist, 0, 10) / 10;
   } else if (fam === "tip") out[2] = 1;
   else if (fam === "layup") {
+    // A layup is valued as a layup, wherever it was charted. How far out
+    // a scorer marks one differs from arena to arena by several feet: at
+    // one building a third of all shots are "at the rim", at another one
+    // in ten, for home and visiting teams alike. Reading that distance
+    // made a team's looks a measure of its home scorer. The three
+    // distance columns stay in the table, empty, so the saved
+    // coefficients keep their places.
     out[3] = 1;
-    if (located) {
-      const d = clamp(dist, 0, 15) / 10;
-      out[4] = d;
-      out[5] = d * d;
-      out[6] = d * d * d;
-    } else out[17] = 1;
+    if (!located) out[17] = 1;
   } else if (fam === "two") {
     if (located) {
       const d = clamp(dist, 0, 25) / 10;

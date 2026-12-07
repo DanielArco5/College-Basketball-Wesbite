@@ -169,10 +169,14 @@ export default function ShotQualityMethod() {
           <div>
             <dt>Distance</dt>
             <dd>
-              Feet from the center of the rim. It enters as a curve (distance, its square and its
-              cube) with its own shape for layups and for two-point jumpers, because difficulty
-              doesn&rsquo;t rise in a straight line. For threes it is depth behind the arc, so a
-              shot from the line and one from the logo are valued differently.
+              Feet from the center of the rim, for jump shots. It enters as a curve (distance, its
+              square and its cube), because difficulty doesn&rsquo;t rise in a straight line. For
+              threes it is depth behind the arc, so a shot from the line and one from the logo are
+              valued differently. A layup is valued as a layup wherever it was charted: scorers
+              mark them several feet apart from one arena to the next, for home and visiting
+              teams alike, and reading that distance made a team&rsquo;s looks a measure of its
+              home scorer. Dropping it made the Looks ratings hold up better from one half of a
+              team&rsquo;s games to the other.
             </dd>
           </div>
           <div>
