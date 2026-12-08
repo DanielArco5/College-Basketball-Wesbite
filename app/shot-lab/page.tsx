@@ -27,12 +27,14 @@ export default function ShotLabPage() {
       <p className="rank-note">
         Three views of the same matchup. Shot share is style: where the shots come from, marked
         when a team is at least a tenth above or below the Division I share. FG% and points per
-        shot are results: what the offense makes in each zone beside what the defense allows there,
-        marked when a team is about a twelfth better or worse than Division I, and only where both
-        have at least 15 shots. A three is worth three points and everything else two, so the two
-        results views always agree on where the clashes are. It describes habits meeting, not a
-        prediction of the game: neither team is adjusted for its schedule, and early in a season a
-        zone's FG% rests on few shots. Rim and paint are charted a little differently from arena to
+        shot are results. The side courts are heat maps, green where that team is better than
+        Division I and red where it is worse (for a defense, better means allowing less). The
+        middle court puts the two together: the offense&rsquo;s number, moved up or down by how far
+        the defense sits from Division I. If that lands two points of FG% or more above Division I
+        the offense wins the spot; two or more below, the defense does. A spot where
+        either team has under 15 shots is striped, as on the shot charts: read it lightly. This describes habits meeting, not a prediction
+        of the game: neither team is adjusted for its schedule, and early in a season a zone&rsquo;s
+        FG% rests on few shots. Rim and paint are charted a little differently from arena to
         arena, so read those two together.
       </p>
     </main>

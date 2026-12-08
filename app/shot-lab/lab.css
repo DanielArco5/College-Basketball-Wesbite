@@ -1,6 +1,46 @@
 /* Shot Lab: one offense over one defense. */
 
 .lab-tools select { min-width: 0; width: 15rem; }
+.lab-search { position: relative; }
+.lab-tools .lab-search input { min-width: 0; width: 15rem; }
+.lab-results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: 20rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #3A3028;
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+.lab-results button {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: Barlow, system-ui, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lab-results button.active { background: #3A3028; }
+.lab-results-conf { color: var(--ink-faint); }
+.lab-nomatch { padding: 0.6rem; color: var(--ink-faint); font-size: 0.9rem; letter-spacing: 0; }
+@media (max-width: 36rem) {
+  .lab-tools .lab-search input { width: 100%; }
+}
 .lab-swap {
   align-self: flex-end;
   padding: 0.45rem 0.9rem;
@@ -118,3 +158,13 @@
 .lab-modes button.on { background: var(--accent-warm); color: #14100D; font-weight: 600; }
 .lab-modes button:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: -2px; }
 .lab-modes + .lab-courts { margin-top: 1.25rem; }
+
+/* Who wins a spot. */
+.lab-lines .lab-offwin { border-left-color: #F29A30; }
+.lab-lines .lab-defwin { border-left-color: #6FA8DC; }
+.lab-verdict.lab-win-off, .lab-verdict.lab-win-def { color: var(--ink); }
+.lab-verdict.lab-win-even { color: var(--ink-faint); font-weight: 400; }
+/* Small samples: the shot charts' stripes. */
+.lab-key-low { background: repeating-linear-gradient(45deg, transparent 0 2.5px, rgba(20, 16, 13, 0.6) 2.5px 4px), #A89A8A; }
+.lab-cell-low { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(20, 16, 13, 0.45) 4px 6px); }
+.lab-low text { paint-order: stroke; stroke: rgba(236, 226, 212, 0.75); stroke-width: 2.5px; stroke-linejoin: round; }

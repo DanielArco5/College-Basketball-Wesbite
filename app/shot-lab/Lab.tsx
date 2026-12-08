@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "@/app/Link";
-import { useEffect, useMemo, useState } from "react";
-import { HOOP, VIEW_H, VIEW_W } from "@/lib/court";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { HOOP, VIEW_H, VIEW_W, zoneColor } from "@/lib/court";
 import { CourtLines } from "@/app/charts/ShotChart";
 import { LAB_CELLS_AT, LAB_LABEL, LAB_ZONES, type LabFile, type LabTeam, type LabZone } from "./types";
 
@@ -39,10 +39,23 @@ const RED = [233, 64, 57];
 const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
 /** How far a share sits from the Division I share, as a fraction of it, capped at half again or half as much. */
 const lean = (share: number, league: number, full = 0.5) => (league ? Math.max(-1, Math.min(1, (share - league) / league / full)) : 0);
-/** Making shots moves less than taking them: a fifth better or worse than Division I is the full color. */
-const MAKING_FULL = 0.4;
 /** A zone needs this many shots on both sides before its FG% is called anything. */
 const MIN_SHOTS = 15;
+/** Closer than this to the Division I FG% (two points) and nobody wins the spot. */
+const EVEN = 0.02;
+/** An edge this big (eight points of FG%) is the full color. */
+const EDGE_FULL = 0.08;
+
+type Win = "off" | "def" | "even";
+const winColor = (w: Win, edge: number) => {
+  const t = 0.3 + 0.7 * Math.min(1, Math.abs(edge) / EDGE_FULL);
+  return w === "off" ? mix(GREY, ORANGE, t) : w === "def" ? mix(GREY, BLUE, t) : `rgb(${GREY.join(",")})`;
+};
+/** A color let down onto the table's dark cells. */
+const soft = (c: string) => `color-mix(in srgb, ${c} 45%, transparent)`;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+/** A school's name where it fits under a number, or its side of the ball. */
+const brief = (school: string, side: string) => (school.length <= 13 ? school : side);
 
 type Mode = "share" | "fg" | "pts";
 const MODES: { key: Mode; label: string; title: string }[] = [
@@ -56,11 +69,11 @@ const amount = (t: number) => (t >= 0 ? mix(GREY, ORANGE, t) : mix(GREY, BLUE, -
 const LEANS = 0.2;
 
 type Verdict = "open" | "clash" | "bait" | "quiet";
-const VERDICT: Record<Verdict, { label: string; say: string; made: string }> = {
-  open: { label: "Open door", say: "the offense wants it and the defense gives it up", made: "the offense makes it and the defense lets it in" },
-  clash: { label: "Collision", say: "the offense wants it and the defense takes it away", made: "the offense makes it and the defense usually stops it" },
-  bait: { label: "Invitation", say: "the defense gives it up and the offense rarely takes it", made: "the defense lets it in and the offense usually misses it" },
-  quiet: { label: "Quiet", say: "neither side leans here", made: "neither side stands out here" },
+const VERDICT: Record<Verdict, { label: string; say: string }> = {
+  open: { label: "Open door", say: "the offense wants it and the defense gives it up" },
+  clash: { label: "Collision", say: "the offense wants it and the defense takes it away" },
+  bait: { label: "Invitation", say: "the defense gives it up and the offense rarely takes it" },
+  quiet: { label: "Quiet", say: "neither side leans here" },
 };
 function verdict(o: number, d: number): Verdict {
   if (o >= LEANS && d >= LEANS) return "open";
@@ -80,14 +93,41 @@ const CORNER_TOP = 221;
 /** Where each zone's number sits. */
 const AT: Record<LabZone, [number, number]> = {
   rim: [250, 248],
-  paint: [250, 172],
+  paint: [250, 166],
   mid: [118, 196],
   cornerL: [VIEW_W - CORNER_W / 2, 250],
   cornerR: [CORNER_W / 2, 250],
-  arc: [250, 34],
+  arc: [250, 24],
 };
 
-function Court({ fill, label, sub, uid }: { fill: (z: LabZone) => string; label: (z: LabZone) => string; sub?: (z: LabZone) => string; uid: string }) {
+function Court({
+  fill,
+  label,
+  sub,
+  uid,
+  low,
+}: {
+  fill: (z: LabZone) => string;
+  label: (z: LabZone) => string;
+  sub?: (z: LabZone) => string;
+  uid: string;
+  /** Zones resting on few shots: striped, as on the shot charts. */
+  low?: (z: LabZone) => boolean;
+}) {
+  const shapes = (fill: (z: LabZone) => string) => (
+    <>
+      <rect width={VIEW_W} height={VIEW_H} fill={fill("arc")} />
+      <g clipPath={`url(#${uid}-mid)`}>
+        <g clipPath={`url(#${uid}-arc)`}>
+          <rect width={VIEW_W} height={VIEW_H} fill={fill("mid")} />
+        </g>
+      </g>
+      <rect y={CORNER_TOP} width={CORNER_W} height={VIEW_H - CORNER_TOP} fill={fill("cornerR")} />
+      <rect x={VIEW_W - CORNER_W} y={CORNER_TOP} width={CORNER_W} height={VIEW_H - CORNER_TOP} fill={fill("cornerL")} />
+      <rect x={190} y={130} width={120} height={190} fill={fill("paint")} />
+      <circle cx={HOOP.sx} cy={HOOP.sy} r={40} fill={fill("rim")} />
+    </>
+  );
   // "a / b" doesn't fit a corner or the rim: those stack, offense over defense.
   const lines = (z: LabZone, text: string) => {
     const parts = text.split(" / ");
@@ -103,23 +143,23 @@ function Court({ fill, label, sub, uid }: { fill: (z: LabZone) => string; label:
         <clipPath id={`${uid}-mid`}>
           <rect x={CORNER_W} y={0} width={VIEW_W - 2 * CORNER_W} height={VIEW_H} />
         </clipPath>
+        {low && (
+          <>
+            <pattern id={`${uid}-low`} width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1={0} y1={0} x2={0} y2={7} stroke="#14100D" strokeOpacity={0.6} strokeWidth={2} />
+            </pattern>
+            <mask id={`${uid}-lowmask`}>{shapes((z) => (low(z) ? "#fff" : "#000"))}</mask>
+          </>
+        )}
       </defs>
-      <rect width={VIEW_W} height={VIEW_H} fill={fill("arc")} />
-      <g clipPath={`url(#${uid}-mid)`}>
-        <g clipPath={`url(#${uid}-arc)`}>
-          <rect width={VIEW_W} height={VIEW_H} fill={fill("mid")} />
-        </g>
-      </g>
-      <rect y={CORNER_TOP} width={CORNER_W} height={VIEW_H - CORNER_TOP} fill={fill("cornerR")} />
-      <rect x={VIEW_W - CORNER_W} y={CORNER_TOP} width={CORNER_W} height={VIEW_H - CORNER_TOP} fill={fill("cornerL")} />
-      <rect x={190} y={130} width={120} height={190} fill={fill("paint")} />
-      <circle cx={HOOP.sx} cy={HOOP.sy} r={40} fill={fill("rim")} />
+      {shapes(fill)}
+      {low && <rect width={VIEW_W} height={VIEW_H} fill={`url(#${uid}-low)`} mask={`url(#${uid}-lowmask)`} pointerEvents="none" />}
       <CourtLines />
       {LAB_ZONES.map((z) => {
         const corner = z === "cornerL" || z === "cornerR";
         const [x, y] = AT[z];
         return (
-          <g key={z} textAnchor="middle" fill="#14100D" pointerEvents="none">
+          <g key={z} textAnchor="middle" fill="#14100D" pointerEvents="none" className={low?.(z) ? "lab-low" : undefined}>
             {((parts) =>
               parts.map((t, n) => (
                 <text
@@ -232,15 +272,18 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
   const league = file.league;
   const making = mode !== "share";
   const rows = LAB_ZONES.map((z, i) => {
-    // Shot share, then making: FG% and points per shot lean the same way, a shot's worth being fixed by its zone.
     const so = lean(off.off.share[i], league[i][0]);
     const sd = lean(def.def.share[i], league[i][0]);
-    const enough = off.off.attempts[i] >= MIN_SHOTS && def.def.attempts[i] >= MIN_SHOTS;
-    const mo = off.off.attempts[i] >= MIN_SHOTS ? lean(off.off.fg[i], league[i][1], MAKING_FULL) : 0;
-    const md = def.def.attempts[i] >= MIN_SHOTS ? lean(def.def.fg[i], league[i][1], MAKING_FULL) : 0;
-    const sv = verdict(so, sd);
-    const mv = enough ? verdict(mo, md) : "quiet";
-    return { z, i, so, sd, sv, mo, md, mv, o: making ? mo : so, d: making ? md : sd, v: making ? mv : sv };
+    const [oa, da] = [off.off.attempts[i], def.def.attempts[i]];
+    // What the two point to when they meet: the offense's number, moved by how far the defense sits from Division I.
+    const share = clamp(off.off.share[i] + def.def.share[i] - league[i][0]);
+    const fg = clamp(off.off.fg[i] + def.def.fg[i] - league[i][1]);
+    // Above the Division I FG% and the offense has the better of the spot; below it, the defense.
+    const edge = fg - league[i][1];
+    const win: Win = !oa || !da ? "even" : edge >= EVEN ? "off" : edge <= -EVEN ? "def" : "even";
+    // Few shots on a side: still shown, striped, and kept out of the headlines.
+    const [oLow, dLow] = [oa < MIN_SHOTS, da < MIN_SHOTS];
+    return { z, i, oLow, dLow, low: oLow || dLow, so, sd, sv: verdict(so, sd), share, fg, edge, win, oGap: oa ? off.off.fg[i] - league[i][1] : 0, dGap: da ? def.def.fg[i] - league[i][1] : 0 };
   });
   /** A zone's number in the view chosen: a share, a FG%, or points per shot. */
   const fmt = (v: number, i: number, places = 0) => (mode === "pts" ? (v * WORTH[LAB_ZONES[i]]).toFixed(2) : pct(v, places));
@@ -248,48 +291,53 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
   const defAt = (i: number, places = 0) => (!making ? pct(def.def.share[i], places) : def.def.attempts[i] ? fmt(def.def.fg[i], i, places) : "–");
   const d1At = (i: number, places = 0) => fmt(league[i][making ? 1 : 0], i, places);
   const ix = (z: LabZone) => LAB_ZONES.indexOf(z);
-  const unit = mode === "pts" ? " points a shot" : "";
-  // The loudest zone of each kind, for the lines above the courts.
-  const loudest = (v: Verdict) => rows.filter((r) => r.v === v).sort((a, b) => Math.abs(b.o) + Math.abs(b.d) - Math.abs(a.o) - Math.abs(a.d))[0];
-  const lines = (["clash", "open", "bait"] as Verdict[]).flatMap((v) => {
-    const r = loudest(v);
-    if (!r) return [];
-    const at = WHERE[r.z];
-    const [takes, allows, d1] = [offAt(r.i), defAt(r.i), d1At(r.i)];
-    if (making) {
-      const scores = mode === "pts" ? "scores" : "makes";
+  /** How far the meeting sits from Division I: points of FG%, or points per shot. */
+  const edgeAt = (r: (typeof rows)[number], m: Mode = mode) =>
+    m === "pts" ? Math.abs(r.edge * WORTH[r.z]).toFixed(2) : `${Math.abs(100 * r.edge).toFixed(0)}%`;
+  const winner = (r: (typeof rows)[number]) => (r.win === "off" ? off.school : r.win === "def" ? def.school : "");
+
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  let lines: { v: string; label: string; text: string }[];
+  if (making) {
+    const [verb, unit] = mode === "pts" ? ["scores", " points a shot"] : ["makes", ""];
+    const best = (w: Win) => rows.filter((r) => r.win === w && !r.low).sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge))[0];
+    lines = (["off", "def"] as Win[]).flatMap((w) => {
+      const r = best(w);
+      if (!r) return [];
+      const numbers =
+        w === "off"
+          ? `${off.school} ${verb} ${offAt(r.i)}${unit} and ${def.school} allows ${defAt(r.i)}`
+          : `${def.school} allows ${defAt(r.i)}${unit} and ${off.school} ${verb} ${offAt(r.i)}`;
+      return [{
+        v: w === "off" ? "offwin" : "defwin",
+        label: w === "off" ? `${off.school}’s offense wins ${WHERE[r.z].replace(/^from /, "")}.` : `${def.school}’s defense wins ${WHERE[r.z].replace(/^from /, "")}.`,
+        text: `${cap(numbers)} there; Division I ${verb} ${d1At(r.i)}. Put together, expect about ${fmt(r.fg, r.i)}.`,
+      }];
+    });
+  } else {
+    // The loudest zone of each kind.
+    const loudest = (v: Verdict) => rows.filter((r) => r.sv === v).sort((a, b) => Math.abs(b.so) + Math.abs(b.sd) - Math.abs(a.so) - Math.abs(a.sd))[0];
+    lines = (["clash", "open", "bait"] as Verdict[]).flatMap((v) => {
+      const r = loudest(v);
+      if (!r) return [];
+      const at = WHERE[r.z];
+      const [takes, allows, d1] = [offAt(r.i), defAt(r.i), d1At(r.i)];
       return [{
         v,
+        label: `${VERDICT[v].label}.`,
         text:
-          v === "clash"
-            ? `${off.school} ${scores} ${takes}${unit} ${at}; ${def.school} allows only ${allows} there. Division I: ${d1}.`
+          (v === "clash"
+            ? `${off.school} takes ${takes} of its shots ${at}; ${def.school} allows only ${allows} there.`
             : v === "open"
-              ? `${off.school} ${scores} ${takes}${unit} ${at}, and ${def.school} allows ${allows} there. Division I: ${d1}.`
-              : `${def.school} allows ${allows}${unit} ${at}, but ${off.school} ${scores} only ${takes} there. Division I: ${d1}.`,
+              ? `${off.school} takes ${takes} of its shots ${at}, and ${def.school} gives up ${allows} there.`
+              : `${def.school} gives up ${allows} of its shots ${at}, but ${off.school} takes only ${takes} there.`) +
+          ` Division I: ${d1}. Put together, expect about ${pct(r.share)}.`,
       }];
-    }
-    return [{
-      v,
-      text:
-        v === "clash"
-          ? `${off.school} takes ${takes} of its shots ${at}; ${def.school} allows only ${allows} there. Division I: ${d1}.`
-          : v === "open"
-            ? `${off.school} takes ${takes} of its shots ${at}, and ${def.school} gives up ${allows} there. Division I: ${d1}.`
-            : `${def.school} gives up ${allows} of its shots ${at}, but ${off.school} takes only ${takes} there. Division I: ${d1}.`,
-    }];
-  });
+    });
+  }
 
   const pick = (label: string, value: number, set: (id: number) => void) => (
-    <label>
-      <span>{label}</span>
-      <select value={value} onChange={(e) => set(Number(e.target.value))}>
-        {teams.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.school}
-          </option>
-        ))}
-      </select>
-    </label>
+    <TeamSearch label={label} teams={teams} value={value} onPick={set} />
   );
 
   return (
@@ -323,14 +371,14 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
         <ul className="lab-lines">
           {lines.map((l) => (
             <li key={l.v} className={`lab-${l.v}`}>
-              <strong>{VERDICT[l.v].label}.</strong> {l.text}
+              <strong>{l.label}</strong> {l.text}
             </li>
           ))}
         </ul>
       ) : (
         <p className="lab-quiet-note">
           {making
-            ? `Nothing stands out: what ${off.school} makes and what ${def.school} allows are both close to the Division I norm.`
+            ? `Nobody wins a spot: what ${off.school} makes and what ${def.school} allows cancel out, or the spots rest on too few shots to call.`
             : `Nothing stands out: where ${off.school} shoots and where ${def.school} lets teams shoot are both close to the Division I norm.`}
         </p>
       )}
@@ -351,23 +399,42 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
               {mode === "share" ? "Share of its shots" : mode === "fg" ? "FG% by zone" : "Points per shot by zone"} · {off.off.total.toLocaleString("en-US")} shots
             </span>
           </figcaption>
-          <Court uid="lab-o" fill={(z) => amount(rows[ix(z)].o)} label={(z) => offAt(ix(z))} sub={(z) => `D1 ${d1At(ix(z))}`} />
+          <Court
+            uid="lab-o"
+            fill={(z) => (making ? zoneColor(rows[ix(z)].oGap, "team", "offense") : amount(rows[ix(z)].so))}
+            low={making ? (z) => rows[ix(z)].oLow : undefined}
+            label={(z) => offAt(ix(z))}
+            sub={(z) => `D1 ${d1At(ix(z))}`}
+          />
         </figure>
         <figure className="lab-main">
           <figcaption>
-            <strong>Where they meet</strong>
+            <strong>{making ? "Who wins each spot" : "Where they meet"}</strong>
             <span>
-              {mode === "share" ? "Share the offense takes / share the defense allows" : mode === "fg" ? "FG% the offense makes / FG% the defense allows" : "Points per shot the offense scores / the defense allows"}
+              {mode === "share"
+                ? "The share of shots to expect when the two meet"
+                : mode === "fg"
+                  ? "The FG% to expect when the two meet, and who it favors"
+                  : "The points per shot to expect when the two meet, and who it favors"}
             </span>
           </figcaption>
           <Court
             uid="lab-x"
             fill={(z) => {
               const r = rows[ix(z)];
-              return verdictColor(r.v, r.o, r.d);
+              return making ? winColor(r.win, r.edge) : verdictColor(r.sv, r.so, r.sd);
             }}
-            label={(z) => `${offAt(ix(z))} / ${defAt(ix(z))}`}
-            sub={(z) => VERDICT[rows[ix(z)].v].label}
+            low={making ? (z) => rows[ix(z)].low : undefined}
+            label={(z) => {
+              const r = rows[ix(z)];
+              return making ? fmt(r.fg, r.i) : pct(r.share);
+            }}
+            sub={(z) => {
+              const r = rows[ix(z)];
+              if (!making) return VERDICT[r.sv].label;
+              if (r.win === "even") return "Even";
+              return `${r.win === "off" ? brief(off.school, "Offense") : brief(def.school, "Defense")} +${edgeAt(r)}`;
+            }}
           />
         </figure>
         <figure>
@@ -377,62 +444,88 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
               {mode === "share" ? "Share of opponents’ shots" : mode === "fg" ? "Opponents’ FG% by zone" : "Opponents’ points per shot by zone"} · {def.def.total.toLocaleString("en-US")} shots
             </span>
           </figcaption>
-          <Court uid="lab-d" fill={(z) => amount(rows[ix(z)].d)} label={(z) => defAt(ix(z))} sub={(z) => `D1 ${d1At(ix(z))}`} />
+          <Court
+            uid="lab-d"
+            fill={(z) => (making ? zoneColor(rows[ix(z)].dGap, "team", "defense") : amount(rows[ix(z)].sd))}
+            low={making ? (z) => rows[ix(z)].dLow : undefined}
+            label={(z) => defAt(ix(z))}
+            sub={(z) => `D1 ${d1At(ix(z))}`}
+          />
         </figure>
       </div>
 
-      <div className="lab-keys">
-        <span className="lab-key"><i style={{ background: amount(-1) }} />Less than Division I</span>
-        <span className="lab-key"><i style={{ background: amount(1) }} />More than Division I</span>
-        <span className="lab-key"><i style={{ background: verdictColor("clash", 1, 1) }} />Collision: {making ? VERDICT.clash.made : VERDICT.clash.say}</span>
-        <span className="lab-key"><i style={{ background: verdictColor("open", 1, 1) }} />Open door: {making ? VERDICT.open.made : VERDICT.open.say}</span>
-        <span className="lab-key"><i style={{ background: verdictColor("bait", 1, 1) }} />Invitation: {making ? VERDICT.bait.made : VERDICT.bait.say}</span>
-        {making && <span className="lab-key">A zone needs {MIN_SHOTS} shots on each side to be called.</span>}
-      </div>
+      {making ? (
+        <div className="lab-keys">
+          <span className="lab-key"><i style={{ background: winColor("off", 1) }} />{off.school}&rsquo;s offense wins the spot</span>
+          <span className="lab-key"><i style={{ background: winColor("def", 1) }} />{def.school}&rsquo;s defense wins the spot</span>
+          <span className="lab-key"><i style={{ background: winColor("even", 0) }} />Even</span>
+          <span className="lab-key"><i className="lab-key-low" />Striped: under {MIN_SHOTS} shots</span>
+          <span className="lab-key"><i style={{ background: zoneColor(0.07, "team") }} />Side courts: better than Division I for that team</span>
+          <span className="lab-key"><i style={{ background: zoneColor(-0.07, "team") }} />Worse than Division I for that team</span>
+        </div>
+      ) : (
+        <div className="lab-keys">
+          <span className="lab-key"><i style={{ background: amount(-1) }} />Less than Division I</span>
+          <span className="lab-key"><i style={{ background: amount(1) }} />More than Division I</span>
+          <span className="lab-key"><i style={{ background: verdictColor("clash", 1, 1) }} />Collision: {VERDICT.clash.say}</span>
+          <span className="lab-key"><i style={{ background: verdictColor("open", 1, 1) }} />Open door: {VERDICT.open.say}</span>
+          <span className="lab-key"><i style={{ background: verdictColor("bait", 1, 1) }} />Invitation: {VERDICT.bait.say}</span>
+        </div>
+      )}
 
       <div className="sheet-scroll lab-table">
         <table className="sheet">
           <thead>
             <tr className="sheet-groups">
               <th />
-              <th colSpan={4} scope="colgroup">Share of shots</th>
+              <th colSpan={5} scope="colgroup">Share of shots</th>
               <th colSpan={3} scope="colgroup">Field goal %</th>
-              <th colSpan={4} scope="colgroup">Points per shot</th>
+              <th colSpan={3} scope="colgroup">Points per shot</th>
+              <th colSpan={3} scope="colgroup">When they meet</th>
             </tr>
             <tr>
               <th scope="col">Zone</th>
               <th scope="col" className="num sheet-edge">{off.school} takes</th>
               <th scope="col" className="num">{def.school} allows</th>
               <th scope="col" className="num">Division I</th>
-              <th scope="col">Where they meet</th>
+              <th scope="col" className="num">Expect</th>
+              <th scope="col">Style</th>
               <th scope="col" className="num sheet-edge">{off.school} makes</th>
               <th scope="col" className="num">{def.school} allows</th>
               <th scope="col" className="num">Division I</th>
               <th scope="col" className="num sheet-edge">{off.school} scores</th>
               <th scope="col" className="num">{def.school} allows</th>
               <th scope="col" className="num">Division I</th>
-              <th scope="col">Where they meet</th>
+              <th scope="col" className="num sheet-edge">Expect FG%</th>
+              <th scope="col" className="num">Expect pts</th>
+              <th scope="col">Who wins</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
-              const tint = (t: number) => ({ backgroundColor: amount(t).replace("rgb", "rgba").replace(")", ",0.45)") });
               const [oa, da] = [off.off.attempts[r.i], def.def.attempts[r.i]];
               const w = WORTH[r.z];
+              const oc = oa ? { backgroundColor: soft(zoneColor(r.oGap, "team", "offense")) } : undefined;
+              const dc = da ? { backgroundColor: soft(zoneColor(r.dGap, "team", "defense")) } : undefined;
               return (
                 <tr key={r.z}>
                   <th scope="row" className="lab-zone">{LAB_LABEL[r.z]}</th>
-                  <td className="num sheet-edge" style={tint(r.so)}>{pct(off.off.share[r.i], 1)}</td>
-                  <td className="num" style={tint(r.sd)}>{pct(def.def.share[r.i], 1)}</td>
+                  <td className="num sheet-edge" style={{ backgroundColor: soft(amount(r.so)) }}>{pct(off.off.share[r.i], 1)}</td>
+                  <td className="num" style={{ backgroundColor: soft(amount(r.sd)) }}>{pct(def.def.share[r.i], 1)}</td>
                   <td className="num sheet-info">{pct(league[r.i][0], 1)}</td>
+                  <td className="num">{pct(r.share, 1)}</td>
                   <td className={`lab-verdict lab-${r.sv}`}>{VERDICT[r.sv].label}</td>
-                  <td className="num sheet-edge" style={tint(r.mo)} title={`${off.off.makes[r.i]}/${oa}`}>{oa ? pct(off.off.fg[r.i], 1) : "–"}</td>
-                  <td className="num" style={tint(r.md)} title={`${def.def.makes[r.i]}/${da}`}>{da ? pct(def.def.fg[r.i], 1) : "–"}</td>
+                  <td className="num sheet-edge" style={oc} title={`${off.off.makes[r.i]}/${oa}`}>{oa ? pct(off.off.fg[r.i], 1) : "–"}</td>
+                  <td className="num" style={dc} title={`${def.def.makes[r.i]}/${da}`}>{da ? pct(def.def.fg[r.i], 1) : "–"}</td>
                   <td className="num sheet-info">{pct(league[r.i][1], 1)}</td>
-                  <td className="num sheet-edge" style={tint(r.mo)}>{oa ? (off.off.fg[r.i] * w).toFixed(2) : "–"}</td>
-                  <td className="num" style={tint(r.md)}>{da ? (def.def.fg[r.i] * w).toFixed(2) : "–"}</td>
+                  <td className="num sheet-edge" style={oc}>{oa ? (off.off.fg[r.i] * w).toFixed(2) : "–"}</td>
+                  <td className="num" style={dc}>{da ? (def.def.fg[r.i] * w).toFixed(2) : "–"}</td>
                   <td className="num sheet-info">{(league[r.i][1] * w).toFixed(2)}</td>
-                  <td className={`lab-verdict lab-${r.mv}`}>{VERDICT[r.mv].label}</td>
+                  <td className="num sheet-edge">{pct(r.fg, 1)}</td>
+                  <td className="num">{(r.fg * w).toFixed(2)}</td>
+                  <td className={`lab-verdict lab-win-${r.win}${r.low ? " lab-cell-low" : ""}`} title={r.low ? `Under ${MIN_SHOTS} shots on one side` : undefined} style={r.win === "off" || r.win === "def" ? { backgroundColor: soft(winColor(r.win, r.edge)) } : undefined}>
+                    {r.win === "even" ? "Even" : `${winner(r)} +${edgeAt(r, "fg")}`}
+                  </td>
                 </tr>
               );
             })}
@@ -445,5 +538,110 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
         <Link href={`/team/${def.id}/defense#${cur.season}`}>{def.school}&rsquo;s shots allowed</Link>
       </p>
     </>
+  );
+}
+
+/**
+ * A search box for one side of the matchup. At rest it shows the team
+ * that is picked; focusing it clears the box so typing a school or a
+ * conference narrows the list.
+ */
+function TeamSearch({ label, teams, value, onPick }: { label: string; teams: Team[]; value: number; onPick: (id: number) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = `lab-list-${label.toLowerCase()}`;
+  const current = teams.find((t) => t.id === value);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return teams;
+    // Schools that start with the text, then schools that contain it,
+    // then conference matches, so "duke" finds Duke before the ACC.
+    const starts: Team[] = [];
+    const has: Team[] = [];
+    const conf: Team[] = [];
+    for (const t of teams) {
+      const n = t.school.toLowerCase();
+      if (n.startsWith(q)) starts.push(t);
+      else if (n.includes(q)) has.push(t);
+      else if (t.conf.toLowerCase().includes(q)) conf.push(t);
+    }
+    return [...starts, ...has, ...conf];
+  }, [query, teams]);
+
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
+  const choose = (t: Team) => {
+    close();
+    inputRef.current?.blur();
+    onPick(t.id);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(i + 1, matches.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter" && open && matches[active]) {
+      e.preventDefault();
+      choose(matches[active]);
+    } else if (e.key === "Escape") {
+      close();
+      inputRef.current?.blur();
+    }
+  };
+
+  return (
+    <label className="lab-search">
+      <span>{label}</span>
+      <input
+        ref={inputRef}
+        type="search"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
+        value={open ? query : (current?.school ?? "")}
+        placeholder={open ? `Search teams (${current?.school ?? ""})` : "Search teams"}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          setQuery("");
+          setActive(0);
+          setOpen(true);
+        }}
+        onBlur={() => window.setTimeout(close, 120)}
+        onKeyDown={onKeyDown}
+      />
+      {open && (
+        <ul id={listId} className="lab-results" role="listbox">
+          {matches.length === 0 && <li className="lab-nomatch">No team matches “{query.trim()}”.</li>}
+          {matches.slice(0, 60).map((t, i) => (
+            <li key={t.id} role="option" aria-selected={i === active}>
+              <button
+                type="button"
+                className={i === active ? "active" : ""}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(t)}
+              >
+                <span>{t.school}</span>
+                <span className="lab-results-conf">{t.conf}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </label>
   );
 }
