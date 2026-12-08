@@ -14,9 +14,9 @@
  * unkind about a player by name; nothing the data can't see.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FG, MUTED, PANEL, RULE, W, clip, esc, frame } from "./render";
+import { FG, MUTED, PANEL, RULE, W, clip, esc, frame, onDark } from "./render";
 import { threesPost } from "./finding";
 import { SITE_URL } from "./x";
 
@@ -267,7 +267,7 @@ export function drafts(season: number): Draft[] {
   if (club.length >= 2 && club.length <= 8) {
     out.push({
       slug: "high-usage-and-efficient",
-      text: ["Carrying an offense is supposed to cost you efficiency.", `${word(club.length)} players in the country use 28% of their team's possessions and still score 1.20 a trip:`, club.map((p) => `${p.name} (${p.team})`).join("\n"), SITE_URL].join("\n\n"),
+      text: ["Carrying an offense is supposed to cost you efficiency.", `${word(club.length)} players use 28% of their team's possessions and still score 1.20 a trip:`, club.map((p) => `${p.name} (${p.team})`).join("\n"), SITE_URL].join("\n\n"),
       svg: barsCard({
         title: `A club of ${word(club.length).toLowerCase()}`,
         subtitle: `Usage 28%+ and 1.20+ points per possession, 200+ minutes · as of ${asOf}`,
@@ -299,6 +299,66 @@ export function drafts(season: number): Draft[] {
         footer: `Minimum 60 field goal attempts, 25 threes and 20 free throws. Bar: points. · ${site}`,
       }),
     });
+  }
+
+  // ── The AP top 12: the three lately against the three all season ──
+  // The poll is typed in by hand (scripts/tweet/ap-poll.json) each Monday;
+  // a poll more than a week old leaves this draft out.
+  const pollFile = join(process.cwd(), "scripts", "tweet", "ap-poll.json");
+  const poll = existsSync(pollFile) ? (JSON.parse(readFileSync(pollFile, "utf8")) as { released: string; top: string[] }) : null;
+  if (poll && through.getTime() - new Date(`${poll.released}T12:00:00-05:00`).getTime() < 7.5 * 86400000) {
+    const LAST = 3;
+    const teamRows = read("teams.json") as { id: number; school: string; primary_color: string | null; color_override: string | null }[];
+    const trend = poll.top.flatMap((name, i) => {
+      const t = teamRows.find((x) => x.school === name);
+      const played = t ? (games[String(t.id)] ?? []).filter((g) => g.taken[1] > 0) : [];
+      if (!t || played.length < LAST + 3) return [];
+      const sum = (list: typeof played) => list.reduce((n, g) => [n[0] + g.taken[2], n[1] + g.taken[3]], [0, 0]);
+      const [m, a] = sum(played.slice(0, LAST));
+      const [sm, sa] = sum(played);
+      if (a < 40 || !sa) return [];
+      return [{ rank: i + 1, school: name, color: t.color_override ?? t.primary_color, m, a, recent: m / a, season: sm / sa, record: record.get(t.id) }];
+    });
+    if (trend.length === poll.top.length) {
+      const by = [...trend].sort((x, y) => y.recent - y.season - (x.recent - x.season));
+      const [hot, cold] = [by[0], by[by.length - 1]];
+      const up = trend.filter((t) => t.recent > t.season).length;
+      const line = (t: (typeof trend)[number]) => `No. ${t.rank} ${t.school}, ${t.m}/${t.a} (${pct(t.recent)}) in its last ${word(LAST).toLowerCase()}. Season: ${pct(t.season)}`;
+      const half = Math.ceil(trend.length / 2);
+      const colW = (W - 56 * 2 - 28) / 2;
+      const rowH = 74;
+      const top = 176;
+      const cell = (t: (typeof trend)[number], n: number) => {
+        const x = 56 + (n >= half ? colW + 28 : 0);
+        const y = top + (n % half) * rowH;
+        const d = Math.round(100 * t.recent) - Math.round(100 * t.season);
+        const tone = d > 0 ? ORANGE : d < 0 ? "#6FA8DC" : MUTED;
+        return `${n % half ? `<line x1="${x + 18}" x2="${x + colW - 18}" y1="${y}" y2="${y}" stroke="${RULE}"/>` : ""}
+        <text x="${x + 44}" y="${y + 45}" font-size="24" font-weight="700" fill="${MUTED}" text-anchor="end">${t.rank}</text>
+        <rect x="${x + 56}" y="${y + 16}" width="6" height="${rowH - 32}" rx="3" fill="${onDark(t.color)}"/>
+        <text x="${x + 76}" y="${y + 36}" font-size="23" font-weight="700" fill="${FG}">${esc(clip(t.school, 16))}</text>
+        <text x="${x + 76}" y="${y + 59}" font-size="15" fill="${MUTED}">${t.m}/${t.a} last ${LAST}${t.record ? ` · ${t.record.wins}-${t.record.losses}` : ""}</text>
+        <text x="${x + colW - 208}" y="${y + 46}" font-size="22" fill="${MUTED}" text-anchor="end">${pct(t.season)}</text>
+        <text x="${x + colW - 112}" y="${y + 46}" font-size="26" font-weight="700" fill="${FG}" text-anchor="end">${pct(t.recent)}</text>
+        <text x="${x + colW - 20}" y="${y + 46}" font-size="24" font-weight="700" fill="${tone}" text-anchor="end">${d > 0 ? "▲ +" : d < 0 ? "▼ −" : ""}${Math.abs(d)}</text>`;
+      };
+      const head = (x: number) => `<rect x="${x}" y="${top - 38}" width="${colW}" height="${38 + half * rowH}" rx="14" fill="${PANEL}"/>
+        <text x="${x + 76}" y="${top - 12}" font-size="13" font-weight="700" letter-spacing="1.5" fill="${MUTED}">AP RANK · TEAM</text>
+        <text x="${x + colW - 208}" y="${top - 12}" font-size="13" font-weight="700" letter-spacing="1.5" fill="${MUTED}" text-anchor="end">SEASON</text>
+        <text x="${x + colW - 112}" y="${top - 12}" font-size="13" font-weight="700" letter-spacing="1.5" fill="${MUTED}" text-anchor="end">LAST ${LAST}</text>
+        <text x="${x + colW - 20}" y="${top - 12}" font-size="13" font-weight="700" letter-spacing="1.5" fill="${MUTED}" text-anchor="end">CHANGE</text>`;
+      out.push({
+        slug: "ap-top-12-threes",
+        text: [`Is the three falling for the AP top ${trend.length}? ${word(up)} of ${word(trend.length).toLowerCase()} are shooting it better over their last ${word(LAST).toLowerCase()} games than on the season.`, `Heating up: ${line(hot)}.`, `Cooling off: ${line(cold)}.`, SITE_URL].join("\n\n"),
+        svg: frame(
+          `<text x="56" y="68" font-size="40" font-weight="700" fill="${FG}">The AP top ${trend.length}: is the three falling?</text>
+          <text x="56" y="106" font-size="21" fill="${MUTED}">Three-point % over each team's last ${word(LAST).toLowerCase()} games against its season · as of ${asOf}</text>
+          ${head(56)}${head(56 + colW + 28)}
+          ${trend.map(cell).join("\n")}`,
+          `AP poll of ${new Date(`${poll.released}T12:00:00-05:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}. Change in percentage points. Three games is a small sample. · ${site}`,
+        ),
+      });
+    }
   }
 
   // ── One player against whole teams (scripts/tweet/finding.ts) ──

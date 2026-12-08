@@ -44,7 +44,7 @@ import { easternDay } from "./tweet/day";
 import { moversPost } from "./tweet/movers";
 import { shootersPost, teamsPost, weekPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
-import { postWithImages, reply, xCredentials, xLength } from "./tweet/x";
+import { postWithImages, reply, splitLink, xCredentials, xLength } from "./tweet/x";
 import { zonesPost } from "./tweet/zones";
 
 const SEASON = 2027;
@@ -76,12 +76,13 @@ async function main() {
     const dir = join(process.cwd(), "tweet-previews", "drafts");
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    const all = drafts(SEASON);
     const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    // The link is kept out of every draft: it goes in a reply underneath.
+    const all = drafts(SEASON).map((d) => ({ ...d, ...splitLink(d.text) }));
     all.forEach((d, i) => {
       const name = `${String(i + 1).padStart(2, "0")}-${slug(d.slug)}`;
       writeFileSync(join(dir, `${name}.png`), toPng(d.svg));
-      writeFileSync(join(dir, `${name}.txt`), d.text + "\n");
+      writeFileSync(join(dir, `${name}.txt`), `${d.text}\n\nReply underneath:\n${d.link}\n`);
       console.log(`\n── ${name} (${xLength(d.text)}/280) ──\n${d.text}`);
     });
     // One file to paste into a chat with Claude: the brief, then every draft.
@@ -97,11 +98,11 @@ async function main() {
       "## The account",
       "",
       "- @Cbbtalkdotcom, the account of collegebasketballtalk.com: shot charts, shot quality and ratings for Division I men's basketball.",
-      "- Each post goes out with one image (named beside each draft) and ends with the site link.",
+      "- Each post goes out with one image (named beside each draft). The site link is never in the post: it goes in a reply underneath.",
       "",
       "## Rules",
       "",
-      "- 280 characters at most, link included. Short beats long; the image carries the detail.",
+      "- 280 characters at most, and no link in the post. Short beats long; the image carries the detail.",
       "- One number against one comparison. Lead with the finding, not the method.",
       "- Do not change, round differently or add any number, record or name. If a line needs a fact that is not here, leave it out.",
       "- Nothing unkind about a player by name. Teams are fair game.",
@@ -265,7 +266,9 @@ async function chart(day: string) {
  * Post it, or with no --post write it to tweet-previews/. True only when it
  * actually went out.
  */
-async function send(name: string, text: string, svgs: string[]) {
+async function send(name: string, caption: string, svgs: string[]) {
+  // The link never rides in the post: it goes out as a reply underneath.
+  const { text, link } = splitLink(caption);
   const length = xLength(text);
   if (length > 280) throw new Error(`Post is ${length} characters; X allows 280:\n${text}`);
   const pngs = svgs.map(toPng);
@@ -278,8 +281,8 @@ async function send(name: string, text: string, svgs: string[]) {
       writeFileSync(join(dir, file), png);
       return `tweet-previews/${file}`;
     });
-    writeFileSync(join(dir, `${name}.txt`), text + "\n");
-    console.log(`\n${text}\n\n(${length}/280) Preview only, nothing posted. Images: ${files.join(", ")}`);
+    writeFileSync(join(dir, `${name}.txt`), `${text}\n\nReply underneath:\n${link}\n`);
+    console.log(`\n${text}\n\nReply underneath: ${link}\n\n(${length}/280) Preview only, nothing posted. Images: ${files.join(", ")}`);
     return false;
   }
 
@@ -289,6 +292,12 @@ async function send(name: string, text: string, svgs: string[]) {
   }
   const id = await postWithImages(creds, text, pngs);
   console.log(`\n${text}\n\nPosted: https://x.com/i/status/${id}`);
+  // The post is out either way; a reply that fails is reported, not fatal.
+  try {
+    console.log(`Link reply: https://x.com/i/status/${await reply(creds, id, link)}`);
+  } catch (err) {
+    console.error(`The post went out but the link reply did not: ${err instanceof Error ? err.message : err}`);
+  }
   return true;
 }
 

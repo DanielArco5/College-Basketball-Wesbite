@@ -21,6 +21,20 @@ const API = "https://api.x.com/2";
 /** The last line of every post. */
 export const SITE_URL = "https://collegebasketballtalk.com";
 
+/**
+ * A post never carries the site link: it goes in a reply underneath.
+ * Takes a caption apart into the words to post and the link to reply
+ * with (the site's front page when the caption names no page).
+ */
+export function splitLink(text: string): { text: string; link: string } {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => l.trim().startsWith(SITE_URL));
+  if (at < 0) return { text: text.trim(), link: SITE_URL };
+  const link = lines[at].trim();
+  const rest = lines.filter((l) => !l.trim().startsWith(SITE_URL)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { text: rest, link };
+}
+
 export const X_KEYS = ["X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_TOKEN_SECRET"] as const;
 
 export type XCredentials = {
