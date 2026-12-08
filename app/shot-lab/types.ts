@@ -16,6 +16,7 @@ export const LAB_LABEL: Record<LabZone, string> = {
 /**
  * id, school, conference, color, games, then twelve pairs of attempts and
  * makes: the six zones on offense, then the six zones allowed on defense.
+ * Last, the team's second color, for when two teams share the first.
  */
 export type LabTeam = (number | string)[];
 export const LAB_CELLS_AT = 5;

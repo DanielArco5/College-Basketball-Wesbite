@@ -9,7 +9,7 @@ import { LAB_CELLS_AT, LAB_LABEL, LAB_ZONES, type LabFile, type LabTeam, type La
 export type LabSeason = { season: number; label: string; live: boolean; url: string };
 
 type Side = { share: number[]; fg: number[]; attempts: number[]; makes: number[]; total: number };
-type Team = { id: number; school: string; conf: string; color: string; games: number; off: Side; def: Side };
+type Team = { id: number; school: string; conf: string; color: string; alt: string; games: number; off: Side; def: Side };
 
 const loaded = new Map<string, Promise<LabFile>>();
 
@@ -26,6 +26,7 @@ const decode = (r: LabTeam): Team => ({
   conf: String(r[2]),
   color: String(r[3]),
   games: Number(r[4]),
+  alt: String(r[LAB_CELLS_AT + 4 * LAB_ZONES.length] ?? ""),
   off: side(r, LAB_CELLS_AT),
   def: side(r, LAB_CELLS_AT + 2 * LAB_ZONES.length),
 });
@@ -47,12 +48,52 @@ const EVEN = 0.02;
 const EDGE_FULL = 0.08;
 
 type Win = "off" | "def" | "even";
-const winColor = (w: Win, edge: number) => {
-  const t = 0.3 + 0.7 * Math.min(1, Math.abs(edge) / EDGE_FULL);
-  return w === "off" ? mix(GREY, ORANGE, t) : w === "def" ? mix(GREY, BLUE, t) : `rgb(${GREY.join(",")})`;
+type RGB = number[];
+const rgb = (c: RGB) => `rgb(${c.map(Math.round).join(",")})`;
+const hex = (h: string): RGB | null => (/^#[0-9a-f]{6}$/i.test(h) ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) : null);
+/** Relative luminance, 0 (black) to 1 (white). */
+const lum = (c: RGB) => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+/** How far apart two colors look ("redmean"), 0 to about 765. */
+const apart = (a: RGB, b: RGB) => {
+  const m = (a[0] + b[0]) / 2;
+  const [dr, dg, db] = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  return Math.sqrt((2 + m / 256) * dr * dr + 4 * dg * dg + (2 + (255 - m) / 256) * db * db);
+};
+/** Two teams closer than this share a color. */
+const SAME = 180;
+/** A team color that shows on the dark page and isn't the grey of an even spot. */
+const shows = (c: RGB) => lum(c) >= 0.03 && apart(c, GREY) >= 110;
+/** Stand-ins when a team has no color left to use. */
+const SPARE: RGB[] = [[242, 237, 228], [242, 193, 78], [111, 168, 220]];
+/**
+ * A color for each side of the matchup. Each team wears its first color
+ * (its second when the first is near black); when the two would look
+ * alike, the defense goes to its second color, then the offense to its.
+ */
+function matchColors(off: Team, def: Team): { off: RGB; def: RGB } {
+  const of = (t: Team) => [t.color, t.alt].map(hex).filter((c): c is RGB => !!c && shows(c));
+  const [o, d] = [of(off), of(def)];
+  const far = (a: RGB, b: RGB) => apart(a, b) >= SAME;
+  const first = o[0] ?? SPARE[0];
+  const other = d.find((c) => far(c, first));
+  if (other) return { off: first, def: other };
+  if (o[1] && d[0] && far(o[1], d[0])) return { off: o[1], def: d[0] };
+  return { off: first, def: SPARE.find((c) => far(c, first)) ?? SPARE[0] };
+}
+/** The winner's color, fuller the bigger the edge; grey when nobody wins. */
+const winColor = (w: Win, edge: number, colors: { off: RGB; def: RGB }): RGB => {
+  if (w === "even") return GREY;
+  const t = 0.6 + 0.4 * Math.min(1, Math.abs(edge) / EDGE_FULL);
+  const to = w === "off" ? colors.off : colors.def;
+  return GREY.map((v, i) => v + (to[i] - v) * t);
+};
+/** Dark numbers on a light fill, light numbers on a dark one. */
+const inkOn = (c: RGB) => (lum(c) >= 0.2 ? "#14100D" : "#F2EDE4");
 /** A color let down onto the table's dark cells. */
-const soft = (c: string) => `color-mix(in srgb, ${c} 45%, transparent)`;
+const soft = (c: string, share = 45) => `color-mix(in srgb, ${c} ${share}%, transparent)`;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 /** A school's name where it fits under a number, or its side of the ball. */
 const brief = (school: string, side: string) => (school.length <= 13 ? school : side);
@@ -106,6 +147,7 @@ function Court({
   sub,
   uid,
   low,
+  ink,
 }: {
   fill: (z: LabZone) => string;
   label: (z: LabZone) => string;
@@ -113,6 +155,8 @@ function Court({
   uid: string;
   /** Zones resting on few shots: striped, as on the shot charts. */
   low?: (z: LabZone) => boolean;
+  /** The color of a zone's numbers, where the fill isn't always light. */
+  ink?: (z: LabZone) => string;
 }) {
   const shapes = (fill: (z: LabZone) => string) => (
     <>
@@ -159,7 +203,7 @@ function Court({
         const corner = z === "cornerL" || z === "cornerR";
         const [x, y] = AT[z];
         return (
-          <g key={z} textAnchor="middle" fill="#14100D" pointerEvents="none" className={low?.(z) ? "lab-low" : undefined}>
+          <g key={z} textAnchor="middle" fill={ink?.(z) ?? "#14100D"} pointerEvents="none" className={low?.(z) ? (ink && ink(z) !== "#14100D" ? "lab-low lab-ink-light" : "lab-low") : undefined}>
             {((parts) =>
               parts.map((t, n) => (
                 <text
@@ -294,6 +338,7 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
   /** How far the meeting sits from Division I: points of FG%, or points per shot. */
   const edgeAt = (r: (typeof rows)[number], m: Mode = mode) =>
     m === "pts" ? Math.abs(r.edge * WORTH[r.z]).toFixed(2) : `${Math.abs(100 * r.edge).toFixed(0)}%`;
+  const colors = matchColors(off, def);
   const winner = (r: (typeof rows)[number]) => (r.win === "off" ? off.school : r.win === "def" ? def.school : "");
 
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
@@ -364,13 +409,13 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
       </div>
 
       <h2 className="lab-title">
-        <span style={{ borderColor: off.color }}>{off.school}&rsquo;s offense</span> against{" "}
-        <span style={{ borderColor: def.color }}>{def.school}&rsquo;s defense</span>
+        <span style={{ borderColor: rgb(colors.off) }}>{off.school}&rsquo;s offense</span> against{" "}
+        <span style={{ borderColor: rgb(colors.def) }}>{def.school}&rsquo;s defense</span>
       </h2>
       {lines.length > 0 ? (
         <ul className="lab-lines">
           {lines.map((l) => (
-            <li key={l.v} className={`lab-${l.v}`}>
+            <li key={l.v} className={`lab-${l.v}`} style={l.v === "offwin" ? { borderLeftColor: rgb(colors.off) } : l.v === "defwin" ? { borderLeftColor: rgb(colors.def) } : undefined}>
               <strong>{l.label}</strong> {l.text}
             </li>
           ))}
@@ -422,8 +467,9 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
             uid="lab-x"
             fill={(z) => {
               const r = rows[ix(z)];
-              return making ? winColor(r.win, r.edge) : verdictColor(r.sv, r.so, r.sd);
+              return making ? rgb(winColor(r.win, r.edge, colors)) : verdictColor(r.sv, r.so, r.sd);
             }}
+            ink={making ? (z) => inkOn(winColor(rows[ix(z)].win, rows[ix(z)].edge, colors)) : undefined}
             low={making ? (z) => rows[ix(z)].low : undefined}
             label={(z) => {
               const r = rows[ix(z)];
@@ -456,9 +502,9 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
 
       {making ? (
         <div className="lab-keys">
-          <span className="lab-key"><i style={{ background: winColor("off", 1) }} />{off.school}&rsquo;s offense wins the spot</span>
-          <span className="lab-key"><i style={{ background: winColor("def", 1) }} />{def.school}&rsquo;s defense wins the spot</span>
-          <span className="lab-key"><i style={{ background: winColor("even", 0) }} />Even</span>
+          <span className="lab-key"><i style={{ background: rgb(colors.off) }} />{off.school}&rsquo;s offense wins the spot</span>
+          <span className="lab-key"><i style={{ background: rgb(colors.def) }} />{def.school}&rsquo;s defense wins the spot</span>
+          <span className="lab-key"><i style={{ background: rgb(GREY) }} />Even</span>
           <span className="lab-key"><i className="lab-key-low" />Striped: under {MIN_SHOTS} shots</span>
           <span className="lab-key"><i style={{ background: zoneColor(0.07, "team") }} />Side courts: better than Division I for that team</span>
           <span className="lab-key"><i style={{ background: zoneColor(-0.07, "team") }} />Worse than Division I for that team</span>
@@ -523,7 +569,7 @@ export default function Lab({ seasons, start }: { seasons: LabSeason[]; start: [
                   <td className="num sheet-info">{(league[r.i][1] * w).toFixed(2)}</td>
                   <td className="num sheet-edge">{pct(r.fg, 1)}</td>
                   <td className="num">{(r.fg * w).toFixed(2)}</td>
-                  <td className={`lab-verdict lab-win-${r.win}${r.low ? " lab-cell-low" : ""}`} title={r.low ? `Under ${MIN_SHOTS} shots on one side` : undefined} style={r.win === "off" || r.win === "def" ? { backgroundColor: soft(winColor(r.win, r.edge)) } : undefined}>
+                  <td className={`lab-verdict lab-win-${r.win}${r.low ? " lab-cell-low" : ""}`} title={r.low ? `Under ${MIN_SHOTS} shots on one side` : undefined} style={r.win === "off" || r.win === "def" ? { backgroundColor: soft(rgb(r.win === "off" ? colors.off : colors.def), 22), boxShadow: `inset 4px 0 0 ${rgb(r.win === "off" ? colors.off : colors.def)}` } : undefined}>
                     {r.win === "even" ? "Even" : `${winner(r)} +${edgeAt(r, "fg")}`}
                   </td>
                 </tr>

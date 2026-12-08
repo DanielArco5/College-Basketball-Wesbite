@@ -38,7 +38,7 @@ export function labFile(name: string): LabFile | null {
       total[i][0] += c[0];
       total[i][1] += c[1];
     });
-    teams.push([t.id, t.school, conferenceOf(t.id, s, t.conference) ?? "", accentFor(t), getTeamGames(s, t.id).length, ...off.flat(), ...def.flat()]);
+    teams.push([t.id, t.school, conferenceOf(t.id, s, t.conference) ?? "", accentFor(t), getTeamGames(s, t.id).length, ...off.flat(), ...def.flat(), t.alt_color ?? ""]);
   }
   if (!teams.length) return null;
   const all = total.reduce((n, c) => n + c[0], 0);

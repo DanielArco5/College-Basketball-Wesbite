@@ -160,11 +160,11 @@
 .lab-modes + .lab-courts { margin-top: 1.25rem; }
 
 /* Who wins a spot. */
-.lab-lines .lab-offwin { border-left-color: #F29A30; }
-.lab-lines .lab-defwin { border-left-color: #6FA8DC; }
 .lab-verdict.lab-win-off, .lab-verdict.lab-win-def { color: var(--ink); }
 .lab-verdict.lab-win-even { color: var(--ink-faint); font-weight: 400; }
 /* Small samples: the shot charts' stripes. */
 .lab-key-low { background: repeating-linear-gradient(45deg, transparent 0 2.5px, rgba(20, 16, 13, 0.6) 2.5px 4px), #A89A8A; }
 .lab-cell-low { background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(20, 16, 13, 0.45) 4px 6px); }
 .lab-low text { paint-order: stroke; stroke: rgba(236, 226, 212, 0.75); stroke-width: 2.5px; stroke-linejoin: round; }
+/* Light numbers, on a dark team color, take a dark halo. */
+.lab-low.lab-ink-light text { stroke: rgba(20, 16, 13, 0.7); }

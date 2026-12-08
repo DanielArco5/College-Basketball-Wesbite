@@ -69,6 +69,7 @@ export type Team = {
   mascot: string | null;
   conference: string | null;
   primary_color: string | null;
+  alt_color?: string | null;
   color_override: string | null;
   logo_url: string | null;
 };
