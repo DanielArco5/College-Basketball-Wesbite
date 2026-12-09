@@ -197,30 +197,7 @@ export function drafts(season: number): Draft[] {
     });
   }
 
-  // ── The glass ──
-  const boards = Object.entries(tend.teams)
-    .filter(([id, t]) => t.v.oreb && record.has(Number(id)))
-    .map(([id, t]) => ({ name: school.get(Number(id)) ?? "", v: t.v.oreb[0] }))
-    .sort((a, b) => b.v - a.v);
-  if (boards.length && tend.league.team.oreb) {
-    const [best] = boards;
-    out.push({
-      slug: `offensive-rebounds-${best.name}`,
-      text: [`A ${best.name} miss is close to a coin flip for a second chance.`, `It gets back ${pct(best.v)} of its own misses. The Division I average is ${pct(tend.league.team.oreb)}.`, "You have to stop them twice.", SITE_URL].join("\n\n"),
-      svg: numberCard({
-        tag: "OFFENSIVE REBOUND RATE",
-        title: `${best.name} misses, ${best.name} ball`,
-        subtitle: `Share of its own misses a team rebounds · as of ${asOf}`,
-        big: pct(best.v),
-        bigLabel: best.name,
-        other: pct(tend.league.team.oreb),
-        otherLabel: "Division I average",
-        rows: boards.slice(0, 6).map((b, i) => [`${i + 1}. ${b.name}`, pct(b.v, 1)]),
-        rowsTitle: "Best in Division I",
-        footer: `From players' box-score lines. · ${site}`,
-      }),
-    });
-  }
+  // No rebounding draft: the account keeps to shot making.
 
   // ── More threes than twos ──
   const threes = Object.entries(tend.teams)
