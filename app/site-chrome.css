@@ -281,6 +281,43 @@ body {
   .sitefoot li a { padding: 0.6rem 0; }
 }
 
+/* ── Sortable tables ─────────────────────────────────────────────── */
+
+/* Every table sorts by its headings (app/SortTables.tsx). A heading shows
+   it can be pressed, and an arrow says which way the column runs. */
+table:not([data-sort-own]) thead tr:last-child th {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 140ms ease;
+}
+table:not([data-sort-own]) thead tr:last-child th:hover { color: var(--ink); }
+table:not([data-sort-own]) thead tr:last-child th:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: -2px;
+}
+
+table:not([data-sort-own]) th[aria-sort],
+.sq-table th[aria-sort] { color: var(--ink); }
+
+table:not([data-sort-own]) th[aria-sort]::after,
+.sq-table th[aria-sort] button::after {
+  display: inline-block;
+  margin-left: 0.3em;
+  font-size: 0.7em;
+  color: var(--accent-warm);
+  vertical-align: 0.1em;
+}
+table:not([data-sort-own]) th[aria-sort="ascending"]::after,
+.sq-table th[aria-sort="ascending"] button::after { content: "▲"; }
+table:not([data-sort-own]) th[aria-sort="descending"]::after,
+.sq-table th[aria-sort="descending"] button::after { content: "▼"; }
+
+/* Once a reader picks a column, the mark moves there from the column the
+   table came sorted by. */
+.ratings[data-sorted] th.is-sorted:not([aria-sort]) { color: var(--ink-faint); box-shadow: none; }
+.ratings[data-sorted] th[aria-sort] { box-shadow: inset 0 -2px 0 var(--accent-warm); }
+
 /* ── Motion ──────────────────────────────────────────────────────── */
 
 /* A page's heading block settles in once when the page opens. Nothing

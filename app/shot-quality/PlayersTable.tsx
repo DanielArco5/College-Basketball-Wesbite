@@ -34,6 +34,16 @@ const STEP = 100;
 export default function PlayersTable({ seasons }: { seasons: PlayerSeason[] }) {
   const [season, setSeason] = useState(seasons[0]?.season);
   const [sort, setSort] = useState(4);
+  // Best first to start; a second click on the same heading flips it.
+  const [down, setDown] = useState(true);
+  const sortBy = (at: number) => {
+    if (at === sort) setDown((d) => !d);
+    else {
+      setSort(at);
+      setDown(true);
+    }
+    setLimit(STEP);
+  };
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(STEP);
   const cur = seasons.find((s) => s.season === season) ?? seasons[0];
@@ -42,7 +52,7 @@ export default function PlayersTable({ seasons }: { seasons: PlayerSeason[] }) {
   const q = query.trim().toLowerCase();
   const matched = cur.rows
     .filter((r) => !q || r[1].toLowerCase().includes(q) || r[2].toLowerCase().includes(q))
-    .sort((a, b) => (b[sort] as number) - (a[sort] as number) || a[3] - b[3]);
+    .sort((a, b) => ((b[sort] as number) - (a[sort] as number)) * (down ? 1 : -1) || a[3] - b[3]);
   const shown = matched.slice(0, limit);
 
   return (
@@ -85,7 +95,7 @@ export default function PlayersTable({ seasons }: { seasons: PlayerSeason[] }) {
       </div>
 
       <div className="ratings-scroll">
-        <table className="ratings rank-top sq-table">
+        <table className="ratings rank-top sq-table" data-sort-own>
           <thead>
             <tr>
               <th scope="col" className="num">#</th>
@@ -96,9 +106,9 @@ export default function PlayersTable({ seasons }: { seasons: PlayerSeason[] }) {
                   scope="col"
                   className={`num${sort === c.at ? " is-sorted" : ""}`}
                   title={c.title}
-                  aria-sort={sort === c.at ? "descending" : undefined}
+                  aria-sort={sort === c.at ? (down ? "descending" : "ascending") : undefined}
                 >
-                  <button type="button" onClick={() => setSort(c.at)}>
+                  <button type="button" onClick={() => sortBy(c.at)}>
                     {c.label}
                   </button>
                 </th>

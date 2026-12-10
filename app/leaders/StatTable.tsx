@@ -354,7 +354,7 @@ export default function StatTable({
 
       {sheet && (
         <div className="sheet-scroll">
-          <table className="sheet">
+          <table className="sheet" data-sort-own>
             <thead>
               <tr className="sheet-groups">
                 <th className="sheet-rk" />

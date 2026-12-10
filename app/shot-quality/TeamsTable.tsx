@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/Link";
+import TeamBadge from "@/app/TeamBadge";
 import { useState } from "react";
 import { Stat, teamColor } from "@/app/rankings/bits";
 
@@ -41,6 +42,15 @@ const COLUMNS: { key: SortKey; label: string; title: string }[] = [
 export default function TeamsTable({ seasons }: { seasons: TeamSeason[] }) {
   const [season, setSeason] = useState(seasons[0]?.season);
   const [sort, setSort] = useState<SortKey>("rating");
+  // Best first to start; a second click on the same heading flips it.
+  const [down, setDown] = useState(true);
+  const sortBy = (key: SortKey) => {
+    if (key === sort) setDown((d) => !d);
+    else {
+      setSort(key);
+      setDown(true);
+    }
+  };
   const [conf, setConf] = useState("");
   const [query, setQuery] = useState("");
   const cur = seasons.find((s) => s.season === season) ?? seasons[0];
@@ -50,7 +60,7 @@ export default function TeamsTable({ seasons }: { seasons: TeamSeason[] }) {
   const q = query.trim().toLowerCase();
   const shown = cur.rows
     .filter((r) => (!conf || r.conference === conf) && (!q || r.school.toLowerCase().includes(q)))
-    .sort((a, b) => b[sort] - a[sort] || a.rank - b.rank);
+    .sort((a, b) => (down ? b[sort] - a[sort] : a[sort] - b[sort]) || a.rank - b.rank);
 
   return (
     <>
@@ -96,7 +106,7 @@ export default function TeamsTable({ seasons }: { seasons: TeamSeason[] }) {
       </div>
 
       <div className="ratings-scroll">
-        <table className="ratings rank-top sq-table">
+        <table className="ratings rank-top sq-table" data-sort-own>
           <thead>
             <tr>
               <th scope="col" className="num">#</th>
@@ -107,9 +117,9 @@ export default function TeamsTable({ seasons }: { seasons: TeamSeason[] }) {
                   scope="col"
                   className={`num${sort === c.key ? " is-sorted" : ""}${c.key === "off" || c.key === "def" ? " sq-group" : ""}`}
                   title={c.title}
-                  aria-sort={sort === c.key ? "descending" : undefined}
+                  aria-sort={sort === c.key ? (down ? "descending" : "ascending") : undefined}
                 >
-                  <button type="button" onClick={() => setSort(c.key)}>
+                  <button type="button" onClick={() => sortBy(c.key)}>
                     {c.label}
                   </button>
                 </th>
@@ -126,6 +136,7 @@ export default function TeamsTable({ seasons }: { seasons: TeamSeason[] }) {
                   <span className="rank-rk">{r.rank}</span>
                 </td>
                 <td className="rank-team">
+                  <TeamBadge school={r.school} color={r.color} />
                   <Link href={`/team/${r.id}#${cur.season}`}>{r.school}</Link>
                   <span className="ratings-team-conf">{r.conference}</span>
                 </td>

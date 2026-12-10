@@ -1,4 +1,5 @@
 import Link from "@/app/Link";
+import TeamBadge from "@/app/TeamBadge";
 import type { Formula } from "@/lib/rankings";
 import AllTeams, { type TeamRow } from "./all/AllTeams";
 import { record, signed } from "./bits";
@@ -124,7 +125,8 @@ export function ConferencesSection({ formula }: { formula: Formula }) {
                 {c.teams.map((t, i) => (
                   <tr key={t.team_id}>
                     <td className="num ratings-rk">{i + 1}</td>
-                    <td>
+                    <td className="rank-team is-line" data-sort-value={t.school}>
+                      <TeamBadge school={t.school} color={t.color} size={26} />
                       <Link href={`/team/${t.team_id}`}>{t.school}</Link>
                     </td>
                     <td className="num">{record(t.conf_wins, t.conf_losses) || "0-0"}</td>

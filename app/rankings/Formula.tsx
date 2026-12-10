@@ -1,4 +1,5 @@
 import Link from "@/app/Link";
+import TeamBadge from "@/app/TeamBadge";
 import type { Formula, RankedRow, Ranking } from "@/lib/rankings";
 import { IdentityBadge, LastGame, Move, NextGame, signed, Stat, teamColor, Trend, where } from "./bits";
 
@@ -67,7 +68,8 @@ export function FormulaRanking({ ranking, limit }: { ranking: Ranking; limit?: n
                   <span className="rank-rk">{r.rk}</span>
                   {!r.stub && <Move now={r.rk} before={r.prev_rk} />}
                 </td>
-                <td className="rank-team">
+                <td className="rank-team" data-sort-value={r.school}>
+                  <TeamBadge school={r.school} color={r.color} />
                   <TeamLink row={r} />
                   <span className="ratings-team-conf">
                     {!r.stub && r.games > 0 && r.wins !== undefined && `${r.wins}-${r.losses} · `}

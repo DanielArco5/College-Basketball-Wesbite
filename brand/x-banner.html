@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1500px;height:500px;overflow:hidden;background:#191512;font-family:"Barlow Condensed",sans-serif}
+.b{position:relative;width:1500px;height:500px;overflow:hidden;
+ background:
+  radial-gradient(900px 520px at 78% 50%, rgba(240,138,60,.38), transparent 70%),
+  radial-gradient(700px 500px at 8% 110%, rgba(208,74,50,.55), transparent 70%),
+  linear-gradient(100deg,#1c1411 0%,#2a1612 45%,#4a1d12 100%)}
+/* floor boards */
+.b::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,240,225,.035) 0 2px,transparent 2px 94px);}
+.court{position:absolute;right:-150px;top:-80px;width:760px;height:640px;transform:rotate(-8deg);filter:drop-shadow(0 30px 50px rgba(0,0,0,.55))}
+.txt{position:absolute;left:300px;top:0;height:500px;display:flex;flex-direction:column;justify-content:center;color:#F4E9DC}
+.k{font-weight:600;font-size:24px;letter-spacing:.2em;color:#F2A24B;text-transform:uppercase}
+h1{margin:6px 0 0;font-style:italic;font-weight:800;font-size:100px;line-height:.86;letter-spacing:-.005em;text-transform:uppercase}
+h1 em{font-style:italic;color:#F0603F}
+.t{margin-top:14px;font-weight:500;font-size:28px;letter-spacing:.02em;color:#E8DFD4}
+.u{margin-top:12px;display:inline-flex;align-self:flex-start;padding:6px 18px 7px;border-radius:999px;background:#D04A32;color:#FFF4F0;font-weight:600;font-size:26px;letter-spacing:.04em}
+.stripe{position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,#EF5A50 0 25%,#F08A3C 25% 50%,#EFD02E 50% 75%,#4DCF6E 75%)}
+</style>
+<div class="b">
+<svg class="court" viewBox="0 0 500 420">
+  <defs><clipPath id="c"><rect width="500" height="420" rx="10"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#16110D" stroke-width="4">
+    <rect width="500" height="420" fill="#EFD02E"/>
+    <path d="M36 420V250A214 214 0 0 1 464 250V420Z" fill="#F08A3C"/>
+    <rect x="-4" y="250" width="40" height="174" fill="#4DCF6E"/>
+    <rect x="464" y="250" width="40" height="174" fill="#57D48A"/>
+    <path d="M190 420V200h120v220Z" fill="#8BD95C"/>
+    <path d="M190 200a60 60 0 0 1 120 0Z" fill="#B7DE4E"/>
+    <circle cx="250" cy="350" r="40" fill="#EF5A50"/>
+    <circle cx="250" cy="358" r="8" fill="none"/>
+    <path d="M222 372h56" fill="none" stroke-linecap="round"/>
+  </g>
+  <g stroke="#16110D" stroke-width="3">
+    <circle cx="120" cy="120" r="11" fill="#FFF4F0"/><circle cx="330" cy="70" r="11" fill="#FFF4F0"/>
+    <circle cx="405" cy="170" r="11" fill="#FFF4F0"/><circle cx="250" cy="150" r="11" fill="#FFF4F0"/>
+    <circle cx="150" cy="300" r="11" fill="#FFF4F0"/><circle cx="352" cy="290" r="11" fill="#FFF4F0"/>
+    <circle cx="70" cy="200" r="11" fill="#16110D"/><circle cx="440" cy="60" r="11" fill="#16110D"/>
+    <circle cx="282" cy="262" r="11" fill="#FFF4F0"/><circle cx="212" cy="318" r="11" fill="#FFF4F0"/>
+  </g>
+</svg>
+<div class="txt">
+  <div class="k">Shot charts · Ratings · Top 25</div>
+  <h1>College<br>Basketball<br><em>Talk.</em></h1>
+  <div class="t">Every Division I shot, mapped and measured.</div>
+  <div class="u">collegebasketballtalk.com</div>
+</div>
+<div class="stripe"></div>
+</div>

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "@/app/Link";
+import TeamBadge from "@/app/TeamBadge";
 import { getArticles } from "@/lib/editorial";
 import { getRanking, type Ranking } from "@/lib/rankings";
 import { FINISHED_SEASON, LIVE_SEASON, getMeta, getQuality, getTeams } from "@/lib/static-data";
@@ -159,6 +160,7 @@ function HomeHero({ ranking, counts }: { ranking: Ranking; counts: Counts | null
           {top.map((t) => (
             <li key={t.team_id} style={{ "--team": t.color ?? "var(--rule)" } as CSSProperties}>
               <span className="home-board-rk">{t.rk}</span>
+              <TeamBadge school={t.school} color={t.color} size={26} />
               <Link href={`/team/${t.team_id}`} className="home-board-team">
                 {t.school}
               </Link>

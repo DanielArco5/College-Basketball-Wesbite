@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/Link";
+import TeamBadge from "@/app/TeamBadge";
 import { useState } from "react";
 import { IdentityBadge, LastGame, Move, NextGame, record, signed, Stat, teamColor, Trend } from "../bits";
 import type { GameRef } from "@/lib/rankings";
@@ -111,7 +112,8 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
                     <span className="rank-rk">{r.rk}</span>
                     <Move now={r.rk} before={r.prev_rk} />
                   </td>
-                  <td className="rank-team">
+                  <td className="rank-team" data-sort-value={r.school}>
+                    <TeamBadge school={r.school} color={r.color} />
                     <Link href={`/team/${r.team_id}`}>{r.school}</Link>
                     <span className="ratings-team-conf">
                       {rec && `${rec} · `}

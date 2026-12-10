@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import SiteChrome from "./SiteChrome";
 import SiteFooter from "./SiteFooter";
+import SortTables from "./SortTables";
 import "./globals.css";
 
 // Served from the site itself: no request to Google before the first
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteChrome />
         {children}
         <SiteFooter />
+        <SortTables />
       </body>
     </html>
   );
