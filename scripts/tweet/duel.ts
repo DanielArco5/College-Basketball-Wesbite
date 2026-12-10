@@ -170,10 +170,30 @@ function half(s: Side, x: number, lastMinutes?: number) {
     const { sx, sy } = toSvg(q.x!, q.y!);
     return { sx: Math.min(Math.max(sx, r + 1), VIEW_W - r - 1), sy: Math.min(Math.max(sy, r + 1), VIEW_H - r - 1) };
   };
+  // Two makes from the same spot (a layup and a dunk, both logged at the
+  // rim) would draw as one dot and the chart would seem a make short, so
+  // a make that would cover another is moved just beside it. Only on a
+  // sparse chart (the end of a game): on a full game's it would push a
+  // crowd of layups far from where they were taken.
+  const placed: { sx: number; sy: number }[] = [];
+  const spot = new Map<Shot, { sx: number; sy: number }>();
+  for (const q of plotted.length > 30 ? [] : plotted.filter((m) => m.made)) {
+    const home = at(q);
+    let p = home;
+    const clear = (c: { sx: number; sy: number }) => placed.every((o) => Math.hypot(o.sx - c.sx, o.sy - c.sy) >= r * 1.7);
+    for (let ring = 1; !clear(p) && ring <= 3; ring++) {
+      for (let k = 0; k < 8 && !clear(p); k++) {
+        const angle = (k * Math.PI) / 4;
+        p = { sx: home.sx + Math.cos(angle) * ring * r * 1.8, sy: home.sy - Math.sin(angle) * ring * r * 1.8 };
+      }
+    }
+    placed.push(p);
+    spot.set(q, p);
+  }
   // Misses first, so a make is never hidden under one.
   const marks = [...plotted.filter((q) => !q.made), ...plotted.filter((q) => q.made)]
     .map((q) => {
-      const { sx, sy } = at(q);
+      const { sx, sy } = spot.get(q) ?? at(q);
       const k = r * 0.55;
       return q.made
         ? `<circle cx="${sx}" cy="${sy}" r="${r}" fill="${q.points === 3 ? ACCENT : color}" stroke="${PANEL}" stroke-width="1.5"/>
