@@ -28,7 +28,7 @@ export default async function ArticlePage({ params }: PageProps<"/editorial/[slu
   const article = getArticle(slug);
   if (!article && slug === PLACEHOLDER) {
     return (
-      <main className="rank">
+      <main id="main" className="rank">
         <header>
           <h1>Editorial</h1>
           <p className="rank-lede">
@@ -40,7 +40,7 @@ export default async function ArticlePage({ params }: PageProps<"/editorial/[slu
   }
   if (!article) notFound();
   return (
-    <main className="rank ed-article">
+    <main id="main" className="rank ed-article">
       <header>
         <Link href="/editorial" className="rank-season">
           Editorial

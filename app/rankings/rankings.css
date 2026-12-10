@@ -7,19 +7,19 @@
   margin: 0 auto;
   padding: 3rem 1rem 5rem;
   color: var(--ink);
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
 }
 
 .rank-season {
   display: block;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.9rem;
   letter-spacing: 0.04em;
   color: var(--accent-warm);
 }
 
 .rank h1 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: clamp(2.6rem, 8vw, 4.25rem);
   font-weight: 600;
   line-height: 0.95;
@@ -37,8 +37,8 @@
   display: flex;
   gap: 1.5rem;
   margin: 2.25rem 0 0;
-  border-bottom: 1px solid #3A3028;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  border-bottom: 1px solid var(--hair);
+  font-family: var(--display);
   font-size: 1.1rem;
 }
 
@@ -92,7 +92,7 @@
 .ratings th {
   padding: 0 0.75rem 0.6rem;
   text-align: left;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -111,7 +111,7 @@
 
 .ratings .num {
   text-align: right;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-variant-numeric: tabular-nums;
   font-size: 1.02rem;
 }
@@ -157,12 +157,12 @@
   display: flex;
   gap: 0.5rem;
   margin: 1.25rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
 }
 
 .rank-subtabs a {
   padding: 0.2rem 0.75rem;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 999px;
   color: var(--ink-dim);
   text-decoration: none;
@@ -196,14 +196,14 @@
   max-width: 64ch;
   margin: 3rem 0 0;
   padding-top: 2rem;
-  border-top: 1px solid #3A3028;
+  border-top: 1px solid var(--hair);
   line-height: 1.65;
   color: var(--ink-dim);
 }
 
 .rank-method h2,
 .rank-method h3 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 600;
   color: var(--ink);
 }
@@ -227,7 +227,7 @@
 .rank-sources dd { margin: 0.2rem 0 0; }
 
 .rank-asof {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.85rem;
   color: var(--ink-faint);
 }
@@ -249,7 +249,7 @@
 }
 
 .rank-honorable h2 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.3rem;
   font-weight: 600;
   margin: 0 0 0.75rem;
@@ -261,7 +261,7 @@
   margin: 0;
   padding-left: 1.75rem;
   color: var(--ink-faint);
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
 }
 
 .rank-honorable li {
@@ -271,7 +271,7 @@
 
 .rank-honorable a {
   color: var(--ink);
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
   text-decoration: none;
   border-bottom: 1px solid transparent;
 }
@@ -294,7 +294,7 @@
 .rank-weights th {
   padding: 0 0.5rem 0.5rem 0;
   text-align: left;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 500;
   color: var(--ink-faint);
 }
@@ -309,14 +309,14 @@
 
 .rank-weights .num {
   text-align: right;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.05rem;
   color: var(--ink);
 }
 
 .rank-stage {
   margin: 1.5rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.95rem;
   letter-spacing: 0.02em;
   color: var(--ink-dim);
@@ -328,7 +328,7 @@
   margin-left: 0.4rem;
   padding: 0 0.4rem;
   border-radius: 3px;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -338,7 +338,7 @@
 .rank-badge.is-offense { background: rgba(208, 74, 50, 0.18); color: #F08A6E; }
 .rank-badge.is-margins { background: rgba(63, 191, 111, 0.15); color: #6FD495; }
 
-.rank-honorable .rank-badge { font-family: "Barlow Condensed", system-ui, sans-serif; }
+.rank-honorable .rank-badge { font-family: var(--display); }
 .rank-badge.is-defense { background: rgba(94, 142, 214, 0.18); color: #8FB4EC; }
 .rank-badge.is-pick { background: rgba(232, 184, 74, 0.16); color: #E8C46E; }
 
@@ -391,7 +391,7 @@
 .home { min-width: 0; }
 
 /* Line the nav up with the wider ranking page. */
-body:has(.rank) .sitenav { max-width: 72rem; }
+
 
 @media (max-width: 36rem) {
   .ratings-adds-line { display: none; }
@@ -412,7 +412,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.85rem;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -421,12 +421,12 @@ body:has(.rank) .sitenav { max-width: 72rem; }
 .rank-tools input {
   min-width: 13rem;
   padding: 0.45rem 0.6rem;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 4px;
   background: var(--panel);
   color: var(--ink);
   font: inherit;
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
   font-size: 0.95rem;
 }
 .rank-tools select:focus-visible,
@@ -437,7 +437,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
 .rank-tools-count {
   margin-left: auto;
   padding-bottom: 0.5rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.9rem;
   color: var(--ink-faint);
 }
@@ -454,11 +454,11 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   flex-wrap: wrap;
   gap: 0.4rem;
   margin: 1.5rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
 }
 .rank-conf-jump a {
   padding: 0.15rem 0.65rem;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 999px;
   color: var(--ink-dim);
   text-decoration: none;
@@ -477,7 +477,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   align-items: baseline;
   gap: 0.25rem 0.75rem;
   margin: 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.5rem;
   font-weight: 600;
 }
@@ -508,7 +508,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
 
 .rank-move {
   display: inline-block;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.75rem;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -533,7 +533,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   stroke-linecap: round;
 }
 .rank-trend circle { fill: var(--team, var(--accent-warm)); stroke: var(--page); stroke-width: 1; }
-.rank-trend-cut { stroke: #3A3028; stroke-width: 1; stroke-dasharray: 2 3; }
+.rank-trend-cut { stroke: var(--hair); stroke-width: 1; stroke-dasharray: 2 3; }
 
 .rank-game {
   font-size: 0.88rem;
@@ -542,13 +542,13 @@ body:has(.rank) .sitenav { max-width: 72rem; }
 .rank-sub {
   display: block;
   margin-top: 0.1rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.75rem;
   letter-spacing: 0.02em;
   color: var(--ink-faint);
 }
-.rank-w { color: #4DCF6E; font-family: "Barlow Condensed", system-ui, sans-serif; font-size: 0.95rem; }
-.rank-l { color: #EF5A50; font-family: "Barlow Condensed", system-ui, sans-serif; font-size: 0.95rem; }
+.rank-w { color: #4DCF6E; font-family: var(--display); font-size: 0.95rem; }
+.rank-l { color: #EF5A50; font-family: var(--display); font-size: 0.95rem; }
 .rank-dim { color: var(--ink-faint); }
 
 /* Biggest movers, above the table. */
@@ -564,7 +564,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
 }
 .rank-movers h2 {
   margin: 0 0 0.5rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.85rem;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -578,7 +578,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   align-items: baseline;
   gap: 0 0.5rem;
   padding: 0.3rem 0 0.3rem 0.6rem;
-  border-left: 3px solid var(--team, #3A3028);
+  border-left: 3px solid var(--team, var(--hair));
 }
 .rank-movers li + li { margin-top: 0.25rem; }
 .rank-movers a {
@@ -624,7 +624,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   display: block;
   width: 7rem;
   height: 0.55rem;
-  background: #3A3028;
+  background: var(--hair);
   border-radius: 2px;
   cursor: help;
 }
@@ -641,13 +641,13 @@ body:has(.rank) .sitenav { max-width: 72rem; }
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 1px;
   margin: 1.25rem 0;
-  border: 1px solid #3A3028;
-  background: #3A3028;
+  border: 1px solid var(--hair);
+  background: var(--hair);
 }
 .rank-proof div { padding: 0.9rem 1rem; background: var(--panel); }
 .rank-proof strong {
   display: block;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.9rem;
   font-weight: 600;
   line-height: 1;
@@ -661,7 +661,7 @@ body:has(.rank) .sitenav { max-width: 72rem; }
    lines. Applies to the Top 25, all-teams, conference and shot-quality
    tables. */
 .ratings-scroll {
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 6px;
   background: #1D1814;
 }

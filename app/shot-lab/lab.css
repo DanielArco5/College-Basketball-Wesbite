@@ -14,7 +14,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 4px;
   background: var(--panel);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
@@ -28,14 +28,14 @@
   border: 0;
   background: none;
   color: var(--ink);
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
   font-size: 0.95rem;
   letter-spacing: 0;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
 }
-.lab-results button.active { background: #3A3028; }
+.lab-results button.active { background: var(--hair); }
 .lab-results-conf { color: var(--ink-faint); }
 .lab-nomatch { padding: 0.6rem; color: var(--ink-faint); font-size: 0.9rem; letter-spacing: 0; }
 @media (max-width: 36rem) {
@@ -44,12 +44,12 @@
 .lab-swap {
   align-self: flex-end;
   padding: 0.45rem 0.9rem;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 4px;
   background: var(--panel);
   color: var(--ink);
   font: inherit;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1rem;
   cursor: pointer;
 }
@@ -58,7 +58,7 @@
 
 .lab-title {
   margin: 2.25rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: clamp(1.6rem, 4vw, 2.3rem);
   font-weight: 600;
   line-height: 1.15;
@@ -97,7 +97,7 @@
   margin-bottom: 0.6rem;
 }
 .lab-courts figcaption strong {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.15rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -109,7 +109,7 @@
   width: 100%;
   height: auto;
   border-radius: 6px;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
 }
 
 .lab-keys {
@@ -125,7 +125,7 @@
 
 .lab-table { margin-top: 2rem; max-height: none; }
 .lab-table .sheet thead th { white-space: normal; max-width: 8rem; }
-.lab-table .sheet .lab-zone { font-family: Barlow, system-ui, sans-serif; font-size: 0.92rem; font-weight: 500; }
+.lab-table .sheet .lab-zone { font-family: var(--body); font-size: 0.92rem; font-weight: 500; }
 .lab-verdict { font-weight: 600; }
 .lab-verdict.lab-clash { color: #F0685F; }
 .lab-verdict.lab-open { color: #6FDD8B; }
@@ -141,15 +141,15 @@
 }
 
 /* Shot share, FG% or points per shot. */
-.lab-modes { display: inline-flex; margin: 1.75rem 0 0; border: 1px solid #3A3028; border-radius: 4px; overflow: hidden; }
+.lab-modes { display: inline-flex; margin: 1.75rem 0 0; border: 1px solid var(--hair); border-radius: 4px; overflow: hidden; }
 .lab-modes button {
   padding: 0.45rem 1rem;
   border: 0;
-  border-right: 1px solid #3A3028;
+  border-right: 1px solid var(--hair);
   background: var(--panel);
   color: var(--ink-dim);
   font: inherit;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.05rem;
   cursor: pointer;
 }

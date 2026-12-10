@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function PlayerQualityPage() {
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <QualityHeader active="players" title="Player shot quality">
         The same idea, one player at a time: what his shots were worth, and how many points he
         scored beyond that, against the defenses he actually faced. Then how many shots he takes

@@ -17,7 +17,7 @@ export const metadata = {
  */
 export default function ShotChartsPage() {
   return (
-    <main className="wrap">
+    <main id="main" className="wrap">
       <LegacyRedirect from="shot-chart" />
       <header className="masthead">
         <span className="accent-rule" />

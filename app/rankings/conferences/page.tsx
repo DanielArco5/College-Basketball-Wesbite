@@ -13,7 +13,7 @@ export default async function ConferencesPage() {
   const { anyStarted } = conferenceTables(formula);
 
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <RankHeader live={formula.stage === "in-season"} active="conferences" title="Conferences">
         {anyStarted
           ? "Each league's standings by conference record, with our national rank and rating alongside. Leagues that haven't started conference play are ordered by our rating."

@@ -43,7 +43,7 @@
   margin: 0.6rem 0 0;
   max-height: 78vh;
   overflow: auto;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 6px;
   background: #1D1814;
 }
@@ -52,7 +52,7 @@
   border-collapse: separate;
   border-spacing: 0;
   width: 100%;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
@@ -87,7 +87,7 @@
   padding-bottom: 0.25rem;
   text-align: center;
   color: var(--accent-warm);
-  border-bottom: 1px solid #3A3028;
+  border-bottom: 1px solid var(--hair);
 }
 .sheet thead tr:nth-child(2) th { top: 1.7rem; }
 
@@ -134,7 +134,7 @@
   left: 2.6rem;
   z-index: 1;
   min-width: 12.5rem;
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
   font-size: 0.92rem;
   font-weight: 500;
   background: #1D1814;

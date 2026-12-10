@@ -14,7 +14,7 @@ export const metadata = {
 
 export default function TendenciesPage() {
   return (
-    <main className="rank rank-wide">
+    <main id="main" className="rank rank-wide">
       <header>
         <span className="rank-season">2025–26 and 2026–27</span>
         <h1>Leaderboards</h1>

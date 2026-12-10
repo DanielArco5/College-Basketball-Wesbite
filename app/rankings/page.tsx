@@ -15,7 +15,7 @@ export default async function RankingsPage() {
   const { formula } = ranking;
   const live = formula.stage === "in-season";
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <RankHeader live={live} active="top25" title="Top 25">
         A power rating in points per 100 possessions, adjusted for who a team
         played. It weighs what was known before the season (rosters,

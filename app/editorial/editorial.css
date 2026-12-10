@@ -12,7 +12,7 @@
 }
 .ed-list h2 {
   margin: 0.25rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.8rem;
   font-weight: 600;
   line-height: 1.15;
@@ -25,7 +25,7 @@
 .ed-list h2 a:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 3px; }
 .ed-meta {
   margin: 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.95rem;
   letter-spacing: 0.03em;
   color: var(--ink-faint);
@@ -52,7 +52,7 @@
 .ed-body h2,
 .ed-body h3 {
   margin: 2.25rem 0 0.75rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -93,7 +93,7 @@
   text-align: left;
 }
 .ed-body th {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 500;
   color: var(--ink-faint);
 }

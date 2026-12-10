@@ -11,7 +11,7 @@ export const metadata = {
 export default async function AllTeamsPage() {
   const { formula } = await getRanking();
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <RankHeader live={formula.stage === "in-season"} active="all" title="All teams">
         All {formula.teams_rated} Division I teams, rated by the same model
         as the Top 25. Arrows show the change since yesterday; the small

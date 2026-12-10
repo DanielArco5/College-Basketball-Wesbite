@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Barlow:wght@400;500&display=swap");
-
 /* Palette derived from the material: dark hardwood for the playing
    surface, cooler charcoal around it, faded paint for the lines. The only
    saturated color is the data scale, so the chart is the one thing asking
@@ -17,9 +15,7 @@ body:has(.wrap) {
   --rule: #332C25;
   --accent: #6B5D4F;
 
-  --display: "Barlow Condensed", "Helvetica Neue", sans-serif;
-  --body: "Barlow", system-ui, sans-serif;
-
+    
   /* Full width up to the cap, not as wide as the content: otherwise a
      short page (a small conference) shrinks and lays out differently. */
   width: 100%;
@@ -736,7 +732,7 @@ body:has(.wrap) {
   align-items: center;
   gap: 0.6rem;
   margin: 0.9rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.9rem;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -745,12 +741,12 @@ body:has(.wrap) {
   min-width: 0;
   max-width: 100%;
   padding: 0.4rem 0.6rem;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 4px;
   background: var(--panel);
   color: var(--ink);
   font: inherit;
-  font-family: Barlow, system-ui, sans-serif;
+  font-family: var(--body);
   font-size: 0.95rem;
   letter-spacing: 0;
 }
@@ -787,7 +783,7 @@ body:has(.wrap) {
 }
 .game-log h2 {
   margin: 0 0 0.75rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.35rem;
   font-weight: 600;
 }
@@ -803,7 +799,7 @@ body:has(.wrap) {
 .game-log th {
   padding: 0 0.6rem 0.5rem;
   text-align: right;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -817,7 +813,7 @@ body:has(.wrap) {
 }
 .game-log td.num {
   text-align: right;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-variant-numeric: tabular-nums;
   font-size: 1rem;
 }
@@ -837,12 +833,12 @@ body:has(.wrap) {
 .game-log-l { color: #EF5A50; }
 .game-log-starter {
   margin-left: 0.4rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.72rem;
   color: var(--ink-faint);
 }
 .game-log-total td {
-  border-top: 1px solid #3A3028;
+  border-top: 1px solid var(--hair);
   color: var(--ink);
   font-weight: 500;
 }
@@ -915,7 +911,7 @@ body:has(.wrap) {
 .game-log-open:hover { border-bottom-color: var(--accent); }
 .game-log-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .game-log tr.is-open td { background: var(--panel); }
-.game-log td a { color: inherit; text-decoration: none; border-bottom: 1px solid #3A3028; }
+.game-log td a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
 
 /* Which game is open, above its chart. */
 .game-open {
@@ -1106,7 +1102,7 @@ body:has(.wrap) {
 /* ── Game logs, box scores and rosters as sheets ─────────────────────
    The same look as the leaderboards (app/leaders/sheet.css). */
 .game-log-scroll {
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 6px;
   background: #1D1814;
 }

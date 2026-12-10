@@ -1,16 +1,31 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Barlow:wght@400;500&display=swap");
-
-/* Site chrome: the nav that wraps every page. */
+/* Site chrome: the header and footer that wrap every page. */
 
 :root {
   --page: #191512;
   --panel: #241C16;
+  --panel-2: #2B221B;
   --rule: #6B5D4F;
+  --hair: #3A3028;
+  --hair-soft: #2A221C;
   --ink: #E8DFD4;
   --ink-dim: #9C8C7C;
   --ink-faint: #6B5D4F;
   --accent-warm: #D04A32;
+  --accent-warm-deep: #B83E29;
+
+  --r-s: 4px;
+  --r-m: 8px;
+  --r-l: 14px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The header and footer take the width of the page under them, so the
+     logo, the page heading and the footer share one left and right edge. */
+  --site-w: 72rem;
+  --site-pad: 1rem;
 }
+
+body:has(.rank-wide) { --site-w: 96rem; }
+body:has(.wrap) { --site-w: 1080px; --site-pad: 1.5rem; }
 
 /* Every page is dark. globals.css paints the body white in light mode,
    which shows as a white band around anything narrower than the window. */
@@ -18,6 +33,8 @@ body {
   background: var(--page);
   color: var(--ink);
 }
+
+::selection { background: rgba(208, 74, 50, 0.45); color: #FFF4F0; }
 
 .sr-only {
   position: absolute;
@@ -28,59 +45,114 @@ body {
   white-space: nowrap;
 }
 
-/* ── Nav ─────────────────────────────────────────────────────────── */
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 60;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--r-s);
+  background: var(--accent-warm);
+  color: #FFF4F0;
+  font-family: var(--display);
+  text-decoration: none;
+}
+.skip-link:focus { top: 0.75rem; }
+
+/* ── Header ──────────────────────────────────────────────────────── */
+
+.siteheader {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(25, 21, 18, 0.86);
+  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  backdrop-filter: saturate(140%) blur(14px);
+  border-bottom: 1px solid var(--hair-soft);
+}
 
 .sitenav {
   display: flex;
-  align-items: baseline;
-  gap: 2rem;
-  max-width: 62rem;
+  align-items: center;
+  gap: 2.25rem;
+  width: 100%;
+  max-width: var(--site-w);
   margin: 0 auto;
-  padding: 1.1rem 1rem 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  padding: 0 var(--site-pad);
+  min-height: 3.75rem;
+  font-family: var(--display);
 }
 
 .sitenav-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   font-size: 1.35rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--ink);
   text-decoration: none;
+  border-radius: var(--r-s);
 }
+
+.sitenav-mark .logo-mark { transition: transform 420ms var(--ease); }
+.sitenav-mark:hover .logo-mark { transform: rotate(90deg); }
 
 .sitenav ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
+  flex: 1;
+  gap: 0 1.6rem;
   list-style: none;
   margin: 0;
   padding: 0;
+  min-width: 0;
 }
 
+.sitenav li { display: flex; flex: none; }
+
 .sitenav-link {
+  position: relative;
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  justify-content: center;
+  min-height: 3.75rem;
+  font-size: 1.02rem;
+  line-height: 1.2;
   color: var(--ink-dim);
   text-decoration: none;
-  padding-bottom: 0.35rem;
-  border-bottom: 2px solid transparent;
-  transition: color 120ms ease;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+/* The underline draws from the left on hover and stays for the page
+   you are on. */
+.sitenav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent-warm);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--ease);
 }
 
 .sitenav-link:hover { color: var(--ink); }
-
-.sitenav-link.is-active {
-  color: var(--ink);
-  border-bottom-color: var(--accent-warm);
-}
+.sitenav-link:hover::after { transform: scaleX(1); background: var(--rule); }
+.sitenav-link.is-active { color: var(--ink); }
+.sitenav-link.is-active::after { transform: scaleX(1); background: var(--accent-warm); }
 
 .sitenav-link.is-pending {
   opacity: 0.45;
   cursor: default;
 }
 
-.sitenav-link:focus-visible {
+.sitenav-link:focus-visible,
+.sitenav-mark:focus-visible,
+.sitenav-follow:focus-visible {
   outline: 2px solid var(--accent-warm);
   outline-offset: 3px;
   border-radius: 2px;
@@ -89,18 +161,153 @@ body {
 /* The season sits under its section rather than beside it, so the label
    reads as part of the item and not as a separate nav entry. */
 .sitenav-season {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
 }
 
-@media (max-width: 36rem) {
-  .sitenav {
-    gap: 1.25rem;
-    flex-wrap: wrap;
-  }
-  .sitenav ul { gap: 0.5rem 1.1rem; }
+.sitenav-follow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  font-size: 0.98rem;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms var(--ease);
 }
+.sitenav-follow:hover { border-color: var(--rule); background: var(--panel); transform: translateY(-1px); }
+.sitenav-follow:active { transform: translateY(0) scale(0.98); }
+.sitenav-follow svg { display: block; }
+
+/* Narrow screens: the logo and the follow button share the first row and
+   the sections scroll sideways on a second, so the header never wraps
+   into three lines. */
+@media (max-width: 60rem) {
+  .sitenav {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding-top: 0.35rem;
+  }
+  .sitenav ul {
+    order: 3;
+    flex: 0 0 calc(100% + 2 * var(--site-pad));
+    margin: 0 calc(-1 * var(--site-pad));
+    padding: 0 var(--site-pad);
+    gap: 0 1.35rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: 1px solid var(--hair-soft);
+  }
+  .sitenav ul::-webkit-scrollbar { display: none; }
+  .sitenav-link { min-height: 3.1rem; }
+}
+
+/* ── Footer ──────────────────────────────────────────────────────── */
+
+.sitefoot {
+  margin-top: auto;
+  border-top: 1px solid var(--hair-soft);
+  background: #14100E;
+  font-family: var(--body);
+  color: var(--ink-dim);
+}
+
+.sitefoot-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 2.5rem 2rem;
+  width: 100%;
+  max-width: var(--site-w);
+  margin: 0 auto;
+  padding: 3.25rem var(--site-pad) 2rem;
+}
+
+.sitefoot-brand p {
+  max-width: 34ch;
+  margin: 0.9rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.sitefoot h2 {
+  margin: 0 0 0.7rem;
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.sitefoot ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sitefoot li a {
+  display: inline-block;
+  padding: 0.3rem 0;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.2rem) / 0 1px no-repeat;
+  transition: background-size 220ms var(--ease), color 140ms ease;
+}
+.sitefoot li a:hover { background-size: 100% 1px; }
+.sitefoot a:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 3px; border-radius: 2px; }
+
+.sitefoot-credit {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--hair-soft);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 48rem) {
+  .sitefoot-in { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 2.5rem; }
+  .sitefoot-brand { grid-column: 1 / -1; }
+  .sitefoot li a { padding: 0.6rem 0; }
+}
+
+/* ── Motion ──────────────────────────────────────────────────────── */
+
+/* A page's heading block settles in once when the page opens. Nothing
+   else on the site moves by itself. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.rank > header > *,
+.wrap > header > * {
+  animation: rise-in 520ms var(--ease) both;
+}
+.rank > header > :nth-child(2),
+.wrap > header > :nth-child(2) { animation-delay: 60ms; }
+.rank > header > :nth-child(n + 3),
+.wrap > header > :nth-child(n + 3) { animation-delay: 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ── Logo ────────────────────────────────────────────────────────── */
 
 .logo {
@@ -112,7 +319,7 @@ body {
 .logo-mark { flex: none; display: block; }
 
 .logo-word {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 600;
   letter-spacing: 0.06em;
   line-height: 1;

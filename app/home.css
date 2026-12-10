@@ -5,38 +5,11 @@
      width the column shrink-wraps to its widest line (the tab row) and
      overflows a phone. */
   width: 100%;
-  max-width: 62rem;
+  max-width: 72rem;
   margin: 0 auto;
-  padding: 3.5rem 1rem 5rem;
+  padding: 3.25rem 1rem 5rem;
   color: var(--ink);
-  font-family: Barlow, system-ui, sans-serif;
-}
-
-/* ── Hero ────────────────────────────────────────────────────────── */
-
-.home-hero h1 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  font-size: clamp(3rem, 11vw, 6.5rem);
-  font-weight: 600;
-  line-height: 0.92;
-  letter-spacing: -0.015em;
-  margin: 0;
-}
-
-.home-lede {
-  max-width: 40ch;
-  margin: 1.75rem 0 0;
-  font-size: 1.1rem;
-  line-height: 1.6;
-  color: var(--ink-dim);
-}
-
-.home-counts {
-  margin: 1.25rem 0 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  font-size: 0.95rem;
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
+  font-family: var(--body);
 }
 
 /* ── Section headings ────────────────────────────────────────────── */
@@ -46,12 +19,12 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.35rem;
   font-weight: 600;
   margin: 0 0 1.25rem;
   padding-bottom: 0.6rem;
-  border-bottom: 1px solid #3A3028;
+  border-bottom: 1px solid var(--hair);
 }
 
 .home-h2-link {
@@ -64,48 +37,6 @@
 
 .home-h2-link:hover { border-bottom-color: currentColor; }
 
-/* ── Top ten ─────────────────────────────────────────────────────── */
-
-.home-top { margin-top: 4rem; }
-
-.home-top-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.home-top-list li {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr auto 5rem;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.5rem 0.4rem;
-  border-bottom: 1px solid #241C16;
-}
-
-.home-top-list li:hover { background: var(--panel); }
-
-.home-top-rk {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.home-top-team { font-weight: 500; }
-
-.home-top-conf {
-  font-size: 0.85rem;
-  color: var(--ink-dim);
-}
-
-.home-top-net {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: var(--ink);
-}
-
 /* ── Methodology ─────────────────────────────────────────────────── */
 
 .home-method { margin-top: 4rem; }
@@ -117,7 +48,7 @@
 }
 
 .home-method-body h3 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.15rem;
   font-weight: 600;
   margin: 0 0 0.6rem;
@@ -134,36 +65,14 @@
 
 .home-method-body p:last-child { margin-bottom: 0; }
 
-/* ── Footer ──────────────────────────────────────────────────────── */
-
-.home-foot {
-  margin-top: 4rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #3A3028;
-  font-size: 0.88rem;
-  color: var(--ink-faint);
-}
-
-.home-foot p {
-  max-width: 60ch;
-  margin: 0;
-  line-height: 1.6;
-}
-
-@media (max-width: 36rem) {
-  .home { padding-top: 2.25rem; }
-  .home-top-list li { grid-template-columns: 2rem 1fr 4.5rem; }
-  .home-top-conf { display: none; }
-}
-
 /* ── Tabs ────────────────────────────────────────────────────────── */
 
 .home-tabs {
   display: flex;
   gap: 1.75rem;
   margin: 2.75rem 0 0;
-  border-bottom: 1px solid #3A3028;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  border-bottom: 1px solid var(--hair);
+  font-family: var(--display);
   font-size: 1.2rem;
   /* On a phone the row scrolls sideways instead of wrapping. */
   overflow-x: auto;
@@ -209,7 +118,7 @@
 .home-more {
   display: inline-block;
   margin-top: 1rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1rem;
 }
 
@@ -228,7 +137,7 @@
 }
 
 .home-conf h3 {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -263,19 +172,6 @@
 
 .home-panel .home-intro { margin-bottom: 1.25rem; }
 
-.home-top-team a {
-  color: inherit;
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-}
-
-.home-top-team a:hover { border-bottom-color: var(--rule); }
-
-.home-top-team a:focus-visible {
-  outline: 2px solid var(--accent-warm);
-  outline-offset: 2px;
-}
-
 .home-panel .rank-method { margin-top: 4rem; }
 
 @media (max-width: 36rem) {
@@ -283,41 +179,6 @@
   .home-panel .rank-method { margin-top: 2.75rem; }
 }
 
-
-/* ── Brand and intro ─────────────────────────────────────────────── */
-
-.home-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  margin-bottom: 1.5rem;
-}
-
-.home-kicker {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
-  font-size: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-warm);
-}
-
-.home-intro-copy {
-  max-width: 60ch;
-  margin-top: 1.75rem;
-}
-
-.home-intro-copy p {
-  margin: 0 0 1rem;
-  line-height: 1.65;
-  color: var(--ink-dim);
-}
-
-.home-intro-copy .home-lede {
-  max-width: none;
-  margin: 0 0 1rem;
-  font-size: 1.15rem;
-  color: var(--ink);
-}
 
 .home-actions {
   display: flex;
@@ -330,7 +191,7 @@
   padding: 0.55rem 1.1rem;
   border: 1px solid var(--rule);
   border-radius: 999px;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.05rem;
   color: var(--ink);
   text-decoration: none;
@@ -350,4 +211,394 @@
 .home-action:focus-visible {
   outline: 2px solid var(--accent-warm);
   outline-offset: 3px;
+}
+
+.home-action:active { transform: translateY(0) scale(0.98); }
+.home-action { transition: background 140ms ease, border-color 140ms ease, transform 140ms var(--ease); }
+.home-action:hover { transform: translateY(-1px); }
+
+/* ── Hero ────────────────────────────────────────────────────────── */
+
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.4rem;
+}
+
+.home-kicker {
+  font-family: var(--display);
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-warm);
+}
+
+.home-hero h1 {
+  font-family: var(--display);
+  font-size: clamp(2.6rem, 5.3vw, 4.75rem);
+  font-weight: 600;
+  line-height: 0.94;
+  letter-spacing: -0.012em;
+  margin: 0;
+}
+
+.home-lede {
+  max-width: 46ch;
+  margin: 1.5rem 0 0;
+  font-size: 1.12rem;
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+/* Words on the left, the real table on the right, both starting on the
+   same line and ending on the same line. */
+.home-hero.is-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: center;
+  gap: 2.75rem 3.5rem;
+}
+
+/* The other tabs keep the name of the place, small, above their table. */
+.home-hero.is-compact h1 {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  line-height: 1;
+  margin-top: 0.35rem;
+}
+
+.home-hero-copy > *,
+.home-board,
+.home-stats { animation: rise-in 560ms var(--ease) both; }
+.home-hero-copy > :nth-child(2) { animation-delay: 50ms; }
+.home-hero-copy > :nth-child(3) { animation-delay: 100ms; }
+.home-hero-copy > :nth-child(4) { animation-delay: 150ms; }
+.home-board { animation-delay: 140ms; }
+.home-stats { animation-delay: 220ms; }
+
+/* ── The top ten in the hero ─────────────────────────────────────── */
+
+.home-board {
+  border: 1px solid var(--hair);
+  border-radius: var(--r-l);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel) 38%);
+  box-shadow: 0 1px 0 rgba(255, 240, 225, 0.05) inset, 0 24px 60px -28px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+
+.home-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.15rem 0.8rem;
+  border-bottom: 1px solid var(--hair);
+  font-family: var(--display);
+}
+
+.home-board-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.home-board-head span {
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.home-board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.home-board-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto 3.4rem;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0 1.15rem 0 1.25rem;
+  border-bottom: 1px solid var(--hair-soft);
+  transition: background 140ms ease;
+}
+
+/* The team's own color, as on the full table. */
+.home-board-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--team);
+  transform-origin: left;
+  transition: transform 180ms var(--ease);
+}
+
+.home-board-list li:hover { background: rgba(255, 240, 225, 0.035); }
+.home-board-list li:hover::before { transform: scaleX(1.8); }
+
+.home-board-rk {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-faint);
+}
+
+.home-board-team {
+  padding: 0.62rem 0;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The whole row is the link's target. */
+.home-board-team::after { content: ""; position: absolute; inset: 0; }
+.home-board-team:focus-visible { outline: none; }
+.home-board-list li:has(.home-board-team:focus-visible) {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: -2px;
+}
+
+.home-board-conf {
+  font-size: 0.84rem;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.home-board-net {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+}
+
+.home-board-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.9rem;
+  padding: 0 1.15rem 0 1.25rem;
+  font-family: var(--display);
+  font-size: 1.02rem;
+  color: var(--accent-warm);
+  text-decoration: none;
+  transition: background 140ms ease, color 140ms ease;
+}
+.home-board-more span { transition: transform 200ms var(--ease); }
+.home-board-more:hover { background: rgba(208, 74, 50, 0.1); color: #E8644C; }
+.home-board-more:hover span { transform: translateX(4px); }
+.home-board-more:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: -2px; }
+
+/* ── Counts ──────────────────────────────────────────────────────── */
+
+.home-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0.5rem 0 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+.home-stats div {
+  padding: 1.1rem 0 1rem 1.25rem;
+  border-left: 1px solid var(--hair-soft);
+}
+.home-stats div:first-child { padding-left: 0; border-left: 0; }
+
+.home-stats dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.home-stats dt {
+  margin-top: 0.35rem;
+  font-family: var(--display);
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ── Section cards ───────────────────────────────────────────────── */
+
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1.25rem 1.1rem;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-l);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 180ms var(--ease), border-color 180ms ease, background 180ms ease;
+}
+
+.home-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--rule);
+  background: var(--panel-2);
+}
+.home-card:active { transform: translateY(0); }
+.home-card:focus-visible,
+.home-read-link:focus-visible { outline: 2px solid var(--accent-warm); outline-offset: 3px; }
+
+.home-card-kicker {
+  font-family: var(--display);
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-warm);
+}
+
+.home-card h3 {
+  margin: 0.45rem 0 1.1rem;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.home-card-rows {
+  list-style: none;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  border-top: 1px solid var(--hair-soft);
+}
+
+.home-card-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 2.6rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  border-bottom: 1px solid var(--hair-soft);
+  font-size: 0.95rem;
+}
+
+.home-card-rows span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-card-rows small { font-size: 0.78rem; color: var(--ink-faint); }
+
+/* A bar for the number beside it. */
+.home-card-rows i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent-warm) var(--w), rgba(255, 240, 225, 0.08) var(--w));
+}
+
+.home-card-rows b {
+  font-family: var(--display);
+  font-size: 1.1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.home-card-go {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-top: auto;
+  font-family: var(--display);
+  font-size: 1rem;
+  color: var(--ink-dim);
+  transition: color 140ms ease;
+}
+.home-card-go span { transition: transform 200ms var(--ease); }
+.home-card:hover .home-card-go,
+.home-read-link:hover .home-card-go { color: var(--ink); }
+.home-card:hover .home-card-go span,
+.home-read-link:hover .home-card-go span { transform: translateX(4px); }
+
+/* ── How it is built, and the latest article ─────────────────────── */
+
+.home-built,
+.home-read { margin-top: 4rem; }
+
+.home-built-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem 2.5rem;
+}
+
+.home-built-body p {
+  margin: 0;
+  line-height: 1.65;
+  color: var(--ink-dim);
+}
+.home-built-body p:first-child { color: var(--ink); font-size: 1.08rem; }
+
+.home-read-link {
+  display: block;
+  max-width: 46rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-read-link h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+  background: linear-gradient(var(--accent-warm), var(--accent-warm)) 0 100% / 0 2px no-repeat;
+  display: inline;
+  transition: background-size 320ms var(--ease);
+}
+.home-read-link:hover h3 { background-size: 100% 2px; }
+
+.home-read-link p {
+  margin: 0.8rem 0 1rem;
+  max-width: 60ch;
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+/* ── Narrow screens ──────────────────────────────────────────────── */
+
+@media (max-width: 60rem) {
+  .home-hero.is-split { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+  .home-cards,
+  .home-built-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 36rem) {
+  .home { padding-top: 2rem; }
+  .home-actions { flex-direction: column; }
+  .home-action { text-align: center; padding: 0.8rem 1.1rem; }
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-stats div { padding-left: 0; border-left: 0; }
+  .home-stats div:nth-child(n + 3) { border-top: 1px solid var(--hair-soft); }
+  .home-board-conf { display: none; }
+  .home-board-list li { grid-template-columns: 1.6rem minmax(0, 1fr) 3.4rem; }
+  .home-built,
+  .home-read { margin-top: 3rem; }
 }

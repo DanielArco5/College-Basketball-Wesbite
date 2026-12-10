@@ -2,7 +2,7 @@
 
 .tb-kind {
   display: inline-flex;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -13,7 +13,7 @@
   border: 0;
   color: var(--ink-dim);
   font: inherit;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.05rem;
   cursor: pointer;
 }
@@ -40,7 +40,7 @@
 }
 
 .tb-group-name {
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 0.95rem;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -55,7 +55,7 @@
 .tb-chips button {
   padding: 0.3rem 0.7rem;
   background: none;
-  border: 1px solid #3A3028;
+  border: 1px solid var(--hair);
   border-radius: 999px;
   color: var(--ink-dim);
   font: inherit;
@@ -74,7 +74,7 @@
 
 .tb-board h2 {
   margin: 0;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 2rem;
   font-weight: 600;
   line-height: 1.1;
@@ -97,7 +97,7 @@
 
 .tb-list h3 {
   margin: 0 0 0.9rem;
-  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-family: var(--display);
   font-size: 1.15rem;
   font-weight: 600;
   letter-spacing: 0.04em;

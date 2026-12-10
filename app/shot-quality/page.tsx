@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function ShotQualityPage() {
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <QualityHeader active="teams" title="Shot quality">
         A good shot can miss and a bad one can go in. So every field goal is given a value before
         anyone knows the result, from how and where it was taken, and each team is rated twice: on

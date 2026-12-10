@@ -196,7 +196,7 @@ export default function ChartView({
   const base = `/team/${id}`;
 
   return (
-    <main
+    <main id="main"
       className="wrap"
       style={{
         ["--accent" as string]: cur.accent,

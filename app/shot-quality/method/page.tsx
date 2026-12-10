@@ -51,7 +51,7 @@ export default function ShotQualityMethod() {
   const built = (live ?? done)?.generatedAt;
 
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <QualityHeader active="method" title="How shot quality works">
         Every step from a single shot to a rating, with the math written out. Nothing here is a
         percentage we picked: each number is estimated from the shots themselves, and each step is

@@ -11,7 +11,7 @@ export const metadata = {
 export default function EditorialPage() {
   const articles = getArticles();
   return (
-    <main className="rank">
+    <main id="main" className="rank">
       <header>
         <span className="rank-season">From CBB</span>
         <h1>Editorial</h1>

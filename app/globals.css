@@ -8,13 +8,17 @@
   --foreground: #E8DFD4;
   /* Native form controls, scrollbars and overscroll match the dark page. */
   color-scheme: dark;
+
+  /* The two faces, loaded by next/font in app/layout.tsx and served from
+     the site itself. Every stylesheet uses these two names. */
+  --display: var(--font-cond), "Helvetica Neue", Arial, sans-serif;
+  --body: var(--font-body), system-ui, sans-serif;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
 }
 
 /* html too: iOS shows it when you pull past the top or bottom. */
@@ -25,5 +29,5 @@ body {
 }
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--body);
 }
