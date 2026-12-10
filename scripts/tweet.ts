@@ -85,7 +85,8 @@ async function main() {
     //   npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5] [--tag "THE NAME"] [--where "Provo, December 9."] [--caption "..."]
     const [a, b] = [option("--a"), option("--b")];
     if (!a || !b) throw new Error('Usage: npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5] [--tag "..."] [--where "..."] [--caption "..."] [--post]');
-    const post = await duelPost(db, SEASON, { a, b, lastMinutes: option("--last") ? Number(option("--last")) : undefined, tag: option("--tag"), where: option("--where") });
+    const post = await duelPost(db, SEASON, { a, b, lastMinutes: option("--last") ? Number(option("--last")) : undefined, tag: option("--tag"), where: option("--where"),
+      turnovers: option("--turnovers") ? (option("--turnovers")!.split(",").map(Number) as [number, number]) : undefined });
     if ("skip" in post) return console.log(`duel: nothing to post, ${post.skip}.`);
     console.log(post.summary);
     // A caption written for the occasion replaces the plain one; "\n" in it is a line break.

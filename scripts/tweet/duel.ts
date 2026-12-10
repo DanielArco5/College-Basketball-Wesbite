@@ -39,6 +39,7 @@ type Side = {
   three: Tally;
   ft: Tally;
   points: number;
+  turnovers?: number;
 };
 
 export type DuelPost = { text: string; svgs: string[]; summary: string; slug: string };
@@ -46,7 +47,9 @@ export type DuelPost = { text: string; svgs: string[]; summary: string; slug: st
 export async function duelPost(
   db: SupabaseClient,
   season: number,
-  o: { a: string; b: string; lastMinutes?: number; tag?: string; where?: string },
+  o: { a: string; b: string; lastMinutes?: number; tag?: string; where?: string;
+    /** Turnovers in the same span, for --a then --b: the shot data has none, so they are given. */
+    turnovers?: [number, number] },
 ): Promise<DuelPost | { skip: string }> {
   const { data: teams, error } = await db.from("teams").select("id,school,short_display,primary_color,color_override");
   if (error) throw new Error(error.message);
@@ -118,6 +121,7 @@ export async function duelPost(
   };
   const a = side(ta);
   const b = side(tb);
+  if (o.turnovers) [a.turnovers, b.turnovers] = o.turnovers;
   // Winner on the left.
   const [w, l] = a.final >= b.final ? [a, b] : [b, a];
   const score = `${w.school} ${w.final}, ${l.school} ${l.final}`;
@@ -194,7 +198,9 @@ function half(s: Side, x: number, lastMinutes?: number) {
   return `
     <rect x="${x}" y="${COURT_Y - 34}" width="6" height="24" rx="3" fill="${color}"/>
     <text x="${x + 18}" y="${COURT_Y - 14}" font-size="26" font-weight="700" fill="${FG}">${esc(clip(s.school, 20))}</text>
-    <text x="${x + VIEW_W}" y="${COURT_Y - 14}" font-size="17" fill="${MUTED}" text-anchor="end">${s.points} points${lastMinutes ? ` in the final ${lastMinutes}:00` : ""}</text>
+    <text x="${x + VIEW_W}" y="${COURT_Y - 14}" font-size="17" fill="${MUTED}" text-anchor="end">${s.points} points${
+      s.turnovers != null ? `  ·  ${s.turnovers} turnover${s.turnovers === 1 ? "" : "s"}` : lastMinutes ? ` in the final ${lastMinutes}:00` : ""
+    }</text>
     <g transform="translate(${x} ${COURT_Y})">
       <g clip-path="url(#duel-court)">
         <rect width="${VIEW_W}" height="${VIEW_H}" fill="${PANEL}"/>
