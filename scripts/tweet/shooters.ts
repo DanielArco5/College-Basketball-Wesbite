@@ -8,8 +8,7 @@
  *   HOT & COLD     the five hottest and five coldest shooting teams.
  *
  * The first image is the list; then a game shot chart from
- * scripts/tweet/game-chart.ts: for players, of the one the post leads
- * with (the best-known name of the ten); for teams, of the hottest and
+ * scripts/tweet/game-chart.ts: for players, of the hottest; for teams, of the hottest and
  * the coldest. Only the players post goes out on its own; the teams post
  * is by hand. How
  * the lists are built and ranked is in scripts/tweet/day.ts.
@@ -53,13 +52,11 @@ export async function shootersPost(db: SupabaseClient, season: number, day: stri
   return build(await loadDay(db, season, day), "player", await standing(db, season));
 }
 
-/** The conferences whose teams a casual fan knows by name. */
-const HIGH_MAJOR = new Set(["ACC", "Big 12", "Big East", "Big Ten", "SEC"]);
 type Standing = Map<number, { rk: number; conference: string }>;
 
 /**
- * Where each team stands in our newest ranking, to pick which of the
- * night's ten the post leads with. A post still goes out without it.
+ * Where each team stands in our newest ranking, so a top-25 team's
+ * shooter is named with its rank. A post still goes out without it.
  */
 async function standing(db: SupabaseClient, season: number): Promise<Standing> {
   const { data, error } = await db
@@ -191,14 +188,10 @@ function build(day: Day, by: "player" | "team", ranks: Standing = new Map()): Da
   if (by === "player") {
     // Ten deep, hot only.
     const top = [...all].sort((a, b) => b.efg - a.efg || b.fga - a.fga || b.threeM - a.threeM).slice(0, 2 * LIST);
-    // The post leads with the best-known name on the list, not the most
-    // extreme line: of the ten, the one whose team stands highest in our
-    // ranking among high-major and top-25 teams. With none, the hottest.
-    const known = top
-      .map((l) => ({ l, at: ranks.get(l.teamId) }))
-      .filter((x) => x.at && (HIGH_MAJOR.has(x.at.conference) || x.at.rk <= 25))
-      .sort((a, b) => a.at!.rk - b.at!.rk)[0];
-    const best = known?.l ?? top[0];
+    // The post leads with the hottest shooter of the night, whoever he
+    // plays for. (For two days in December 2026 it led with the best-known
+    // name of the ten instead; the owner asked for the hottest back.)
+    const best = top[0];
     const place = top.indexOf(best) + 1;
     const rk = ranks.get(best.teamId)?.rk;
     const opp = short(best.opponentId);
@@ -236,7 +229,6 @@ function build(day: Day, by: "player" | "team", ranks: Standing = new Map()): Da
       ],
       summary: [
         `${day.day}: ${day.gameIds.length} games, ${all.length} ${who} with ${min}+ shots`,
-        `  leads with No. ${place}, ${label(best)}${known ? ` (team No. ${rk} in our ratings, ${ranks.get(best.teamId)?.conference})` : " (no high-major or top-25 player on the list)"}`,
         ...top.map((l, i) => `  hot ${String(i + 1).padStart(2)}  ${pct(l.efg).padStart(6)}  ${label(l)}: ${lineText(l)}`),
       ].join("\n"),
     };

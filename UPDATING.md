@@ -112,10 +112,8 @@ unusual enough and it queues nothing; that is on purpose.
 
 
 The players post (The Hot Hand) is the ten hottest shooters and one
-game shot chart; it never names a player for a cold night. It leads with
-the best-known name of the ten (the one whose team stands highest in our
-ratings, among high-major and top-25 teams), not always the hottest. It
-is the only post that goes out every day. The teams post (Hot & Cold) is
+game shot chart, the hottest shooter's; it never names a player for a
+cold night. It is the only post that goes out every day. The teams post (Hot & Cold) is
 the list and a game shot chart of the hottest and of the coldest, and
 goes out only when you send it. Add `--post` to send any of them by
 hand. To change the rules: the shot minimums are `MIN_SHOTS` and
