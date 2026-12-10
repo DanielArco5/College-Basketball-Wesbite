@@ -118,16 +118,13 @@ in `scripts/tweet/shooters.ts`. Each post ends
 with a link to the site; X charged 20 cents for a post with a link when
 this was written.
 
-## Free throws, points per possession, the Shot Explorer
+## Free throws, points per possession
 
 All of it is made by the export (`npm run export-data`) and needs no
 step of its own:
 
 - `data/<season>/eff.json`: free throws, possessions and how they end,
   for every team and player (`lib/efficiency.ts` has the arithmetic).
-- `public/data/<season>/explorer.json`: one row per player for
-  `/explorer`. Its columns and filters are lists in
-  `app/explorer/fields.ts`; a new filter is one entry there.
 
 Free throws live in their own table, `free_throw_events`
 (`supabase/free-throws.sql`), filled by every shot import from 2026-27

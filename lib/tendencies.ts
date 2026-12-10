@@ -5,8 +5,8 @@
  *
  * Built in the export (scripts/export-data.ts) from the season's shots,
  * box scores and the efficiency file, into data/<season>/tend.json. The
- * list of tendencies below drives the export, the block on the chart
- * pages and the Shot Explorer's columns.
+ * list of tendencies below drives the export and the block on the
+ * chart pages.
  *
  * Every rate is pulled toward the Division I rate before it is ranked,
  * by an amount fitted for that statistic (see `fitK`), so that nine

@@ -43,8 +43,6 @@ jobs:
           printf 'SUPABASE_URL=%s\nSUPABASE_SERVICE_ROLE_KEY=%s\n' \
             "$SUPABASE_URL" "$SUPABASE_SERVICE_ROLE_KEY" > .env.local
 
-      # Last season's player positions for the Shot Explorer come from a
-      # file the daily job keeps. Without it they show as Unknown.
       - name: Restore CBBD preseason payloads
         uses: actions/cache/restore@v4
         with:

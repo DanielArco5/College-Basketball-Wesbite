@@ -49,13 +49,11 @@
 
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { existsSync, readFileSync } from "node:fs";
-import { conferenceOf } from "../lib/conferences";
 import { zoneOf } from "../lib/court";
-import { buildEfficiency, type EfficiencyFile } from "../lib/efficiency";
+import { buildEfficiency } from "../lib/efficiency";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
-import { PLAYER_TENDENCIES, buildTendencies, type TendencyFile } from "../lib/tendencies";
+import { buildTendencies } from "../lib/tendencies";
 import { LIVE_SEASON } from "../lib/static-data";
 import { fetchSeasonShots } from "./shots";
 
@@ -418,11 +416,6 @@ async function main() {
     if (c.orebRange && (c.orebRange[1] < 0.24 || c.orebRange[1] > 0.38)) throw new Error("tendencies: offensive rebound rate out of range");
   }
 
-  writeExplorer(eff, tend, {
-    teams, playerTotals, box, listed, zoneTally, mainTeam,
-    pages: new Set(players.map((p) => p.player_id)),
-  });
-
   // Located shots as flat rows: [x, y, made, value]. Rounding to one
   // decimal is well inside the accuracy of courtside-recorded
   // coordinates, and it roughly thirds the file size against an array of
@@ -629,130 +622,6 @@ async function main() {
 
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`\ndone in ${secs}s — now run \`next build\`, which reads these files and never calls Supabase.`);
-}
-
-const POSITIONS: Record<string, string> = {
-  Guard: "G", "Point Guard": "G", "Shooting Guard": "G", G: "G", PG: "G", SG: "G",
-  Forward: "F", "Small Forward": "F", "Power Forward": "F", F: "F", SF: "F", PF: "F",
-  Center: "C", C: "C",
-};
-
-/** The eight zones, in the order their attempts and makes are written. */
-const EXPLORER_ZONES = [
-  "restricted_area", "paint_non_ra", "mid_range", "corner_3_left",
-  "corner_3_right", "wing_3_left", "wing_3_right", "top_3",
-];
-
-/**
- * public/data/<season>/explorer.json: one row per player for the Shot
- * Explorer, which filters and sorts them in the browser. Arrays, not
- * objects, to keep it small; app/explorer/fields.ts names the columns.
- *
- *   [id, name, team id, position, height (in), games, minutes, points,
- *    FGA, FGM, 3PA, 3PM, FTA, FTM, turnovers, offensive rebounds,
- *    possessions used x 10,
- *    attempts and makes for each of the eight zones (16 numbers),
- *    putback attempts, makes, points, quick-shot attempts, makes, points,
- *    assisted makes, 1 if he has a page of his own,
- *    then for each of PLAYER_TENDENCIES (lib/tendencies.ts), in order:
- *    percentile (-1 when he isn't ranked on it), raw rate x 10,000]
- */
-function writeExplorer(
-  eff: EfficiencyFile,
-  tend: TendencyFile,
-  d: {
-    teams: any[]; playerTotals: any[]; box: any[]; listed: any[];
-    /** By player, then zone: attempts and makes. */
-    zoneTally: Map<number, Map<string, [number, number]>>;
-    mainTeam: Map<number, { team_id: number; name: string }>;
-    /** Players with a page: the picker list. */
-    pages: Set<number>;
-  },
-) {
-  const d1 = new Set<number>(d.teams.map((t) => t.id));
-  // Position and height: the season's roster, else the season stats file
-  // the ranking keeps (positions only), else unknown.
-  const position = new Map<number, string>();
-  const height = new Map<number, number>();
-  const names = new Map<number, string>();
-  // Oldest first, so the season being exported has the last word; an
-  // earlier season's position stands in for a player this one doesn't list.
-  for (const year of [SEASON - 2, SEASON - 1, SEASON + 1, SEASON]) {
-    const cache = `scripts/.cache/player-stats-${year}.json`;
-    if (!existsSync(cache)) continue;
-    for (const r of JSON.parse(readFileSync(cache, "utf8")) as any[]) {
-      if (POSITIONS[r.position]) position.set(r.athleteId, POSITIONS[r.position]);
-      if (r.name && year === SEASON) names.set(r.athleteId, r.name);
-    }
-  }
-  for (const r of d.listed) {
-    if (POSITIONS[r.position]) position.set(r.player_id, POSITIONS[r.position]);
-    if (r.height_in) height.set(r.player_id, r.height_in);
-    if (r.players?.name) names.set(r.player_id, r.players.name);
-  }
-
-  const shots = new Map<number, { fga: number; fgm: number; tpa: number; tpm: number }>();
-  for (const p of d.playerTotals) {
-    const t = shots.get(p.player_id) ?? { fga: 0, fgm: 0, tpa: 0, tpm: 0 };
-    t.fga += p.attempts; t.fgm += p.makes; t.tpa += p.three_attempts; t.tpm += p.three_makes;
-    shots.set(p.player_id, t);
-    names.set(p.player_id, p.player_name);
-  }
-  const zones = new Map<number, number[]>();
-  for (const [id, mine] of d.zoneTally) {
-    const row = new Array(16).fill(0);
-    for (const [zone, [att, made]] of mine) {
-      const i = EXPLORER_ZONES.indexOf(zone);
-      if (i < 0) continue;
-      row[2 * i] = att;
-      row[2 * i + 1] = made;
-    }
-    zones.set(id, row);
-  }
-  const boxes = new Map<number, { games: number; minutes: number; team: number; most: number }>();
-  for (const r of d.box) {
-    const b = boxes.get(r.player_id) ?? { games: 0, minutes: 0, team: r.team_id, most: -1 };
-    b.games += r.games ?? 0; b.minutes += r.minutes ?? 0;
-    if ((r.minutes ?? 0) > b.most) { b.most = r.minutes ?? 0; b.team = r.team_id; }
-    boxes.set(r.player_id, b);
-  }
-
-  const rows: (number | string)[][] = [];
-  let unknown = 0;
-  for (const [key, line] of Object.entries(eff.players)) {
-    const id = Number(key);
-    const s = shots.get(id);
-    const b = boxes.get(id);
-    const team = d.mainTeam.get(id)?.team_id ?? b?.team;
-    if (team == null || !d1.has(team)) continue;
-    // The box score is the official count; the shot data stands in when
-    // a player has no box line.
-    const fga = line.fga || s?.fga || 0;
-    if (!fga && !line.fta) continue;
-    const pos = position.get(id) ?? "";
-    if (!pos) unknown++;
-    rows.push([
-      id, names.get(id) ?? "Unknown", team, pos, height.get(id) ?? 0, b?.games ?? 0, b?.minutes ?? 0, line.points,
-      fga, line.fgm || s?.fgm || 0, s?.tpa ?? 0, line.threeM || s?.tpm || 0, line.fta, line.ftm, line.to, line.oreb,
-      Math.round(line.possessions * 10),
-      ...(zones.get(id) ?? new Array(16).fill(0)),
-      ...line.plays.putback, ...line.plays.quick, line.assisted, d.pages.has(id) ? 1 : 0,
-      ...PLAYER_TENDENCIES.flatMap((t) => {
-        const v = tend.players[id]?.v[t.key];
-        return v ? [v[1], Math.round(v[0] * 1e4)] : [-1, 0];
-      }),
-    ]);
-  }
-  const file = {
-    season: SEASON,
-    counted: eff.counted,
-    teams: d.teams.map((t) => [t.id, t.school, conferenceOf(t.id, SEASON, t.conference) ?? "Independent"]),
-    players: rows,
-  };
-  write(`${PUB}/explorer.json`, file);
-  const kb = Math.round(JSON.stringify(file).length / 1024);
-  console.log(`explorer: ${rows.length} players, ${unknown} with no position (shown as Unknown), ${kb} KB`);
-  if (kb > 2048) console.log("  WARNING: explorer.json is over 2 MB");
 }
 
 /**

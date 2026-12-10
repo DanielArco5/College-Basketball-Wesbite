@@ -31,5 +31,3 @@ It also explains the and-one. About one trip in seven is a single free throw aft
 The other number that stood out: 16.5% of possessions end in a turnover. That's one in six that never produces a shot of any kind, good or bad. A team can take the best shots in the country and still score poorly if it gives the ball away before taking them.
 
 Across Division I a possession has been worth 1.08 points this season. Every team and player page on this site now shows where its own number comes from: how its possessions end, and what each ending is worth.
-
-You can sort every player by any of this in the [Shot Explorer](/explorer/).

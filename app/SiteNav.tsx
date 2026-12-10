@@ -20,7 +20,6 @@ const LINKS = [
     // A player's or team's chart is part of this section too.
     also: ["/player", "/team", "/shots"],
   },
-  { href: "/explorer", label: "Shot Explorer", season: "2025-26 to 2026-27", ready: true },
   { href: "/shot-quality", label: "Shot quality", season: "2025-26 to 2026-27", ready: true },
   { href: "/percentiles", label: "Leaderboards", season: "2025-26 to 2026-27", ready: true, also: ["/tendencies"] },
   { href: "/shot-lab", label: "Shot Lab", season: "2025-26 to 2026-27", ready: true },
