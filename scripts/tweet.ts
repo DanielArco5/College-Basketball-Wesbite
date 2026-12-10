@@ -9,6 +9,9 @@
  *   npm run tweet -- week                     # shooter of the week: the last full Monday to Sunday
  *   npm run tweet -- week --date 2026-11-29   # ... through that day
  *   npm run tweet -- movers                   # biggest movers in our rankings over the week
+ *   npm run tweet -- ratings                  # our top 25, the weekly ratings graphic
+ *   npm run tweet -- versus --a Texas --b Vanderbilt [--pick Texas]
+ *                                             # The Verdict: two teams in one image, and a pick (by hand only)
  *   npm run tweet -- chart --team "Alabama"   # a team's season shot chart (by hand only)
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
@@ -20,16 +23,18 @@
  * game shot chart: never a cold night by name. The teams post (Hot & Cold)
  * is five hottest, five coldest and a game shot chart of each.
  *
- * `auto` posts whatever is due and nothing twice, each for yesterday and
- * each once the day's full import (scripts/due.ts) is done:
+ * `auto` posts whatever is due and nothing twice. One post a day, for
+ * yesterday, once the day's full import (scripts/due.ts) is done:
  *   shooters  from 6 a.m. Eastern
- *   teams     from noon Eastern
+ * (the teams post, Hot & Cold, is by hand only since December 2026: two
+ * automatic posts a day crowded the feed and neither was being read),
  * and once a week, from Monday:
+ *   ratings   from 9 a.m. Eastern: our top 25
  *   week      from 10 a.m. Eastern: the shooter of the week, Monday to Sunday
  *   movers    from 2 p.m. Eastern: the rankings' biggest risers and fallers
  *   zones     from 4 p.m. Eastern: the week's hottest shooter from every zone
  * What's been posted is remembered in ingest_checkpoints (jobs
- * tweet:shooters, tweet:teams, tweet:zones, tweet:week and tweet:movers). Read-only otherwise, and no
+ * tweet:shooters, tweet:ratings, tweet:zones, tweet:week and tweet:movers). Read-only otherwise, and no
  * CollegeBasketballData calls.
  */
 
@@ -42,6 +47,8 @@ import { createClient } from "@supabase/supabase-js";
 import { toPng } from "./tweet/render";
 import { easternDay } from "./tweet/day";
 import { moversPost } from "./tweet/movers";
+import { ratingsPost } from "./tweet/ratings";
+import { versusPost } from "./tweet/versus";
 import { shootersPost, teamsPost, weekPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
 import { postWithImages, reply, splitLink, xCredentials, xLength } from "./tweet/x";
@@ -69,7 +76,16 @@ async function main() {
     const end = option("--date") ?? sunday;
     await weekly(kind, end, end === sunday, lastMonday());
   }
-  else if (kind === "movers") await weekly("movers", option("--date") ?? easternDay(new Date()), false);
+  else if (kind === "movers" || kind === "ratings") await weekly(kind, option("--date") ?? easternDay(new Date()), false);
+  else if (kind === "versus") {
+    // By hand only: which two teams is a call about the day's news.
+    const [a, b] = [option("--a"), option("--b")];
+    if (!a || !b) throw new Error('Usage: npm run tweet -- versus --a "Texas" --b "Vanderbilt" [--pick "Texas"] [--status "unbeaten"] [--post]');
+    const post = versusPost(SEASON, { a, b, pick: option("--pick"), status: option("--status") });
+    if ("skip" in post) return console.log(`versus: nothing to post, ${post.skip}.`);
+    console.log(post.summary);
+    await send(`versus-${post.slug}`, post.text, post.svgs);
+  }
   else if (kind === "chart") await chart(option("--date") ?? easternDay(daysAgo(1)));
   else if (kind === "drafts") {
     // By hand only, and never sent: a folder of captions and cards to post by hand.
@@ -133,7 +149,7 @@ async function main() {
   else if (kind === "find") await (flag("--approve") ? approveFind() : flag("--skip") ? skipFind() : find(option("--date") ?? easternDay(daysAgo(1))));
   else if (kind === "auto") await auto();
   else {
-    console.error("Usage: npm run tweet -- shooters|teams|zones|week|movers|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
+    console.error("Usage: npm run tweet -- shooters|teams|zones|week|movers|ratings|versus|chart|auto [--date YYYY-MM-DD] [--team NAME] [--post]");
     process.exit(1);
   }
 }
@@ -159,14 +175,14 @@ async function auto() {
     }
   };
 
-  // Players in the morning, teams at midday.
-  for (const [kind, from] of [["shooters", 6], ["teams", 12]] as const) {
+  // One post a day: the players. The teams post is by hand only.
+  for (const [kind, from] of [["shooters", 6]] as const) {
     await attempt(kind, async () => {
       const day = easternDay(daysAgo(1));
       const posted = await checkpoint(`tweet:${kind}`);
       if (posted && posted >= day) return console.log(`${kind}: ${day} already posted.`);
       if (hour < from) {
-        return console.log(`${kind}: waiting until ${from === 12 ? "noon" : from > 12 ? `${from - 12} p.m.` : `${from} a.m.`} Eastern.`);
+        return console.log(`${kind}: waiting until ${from} a.m. Eastern.`);
       }
       // The once-a-day work (scripts/due.ts) re-imports yesterday after the
       // late games (West Coast, Hawai'i) are over. Before it, the list
@@ -182,7 +198,7 @@ async function auto() {
   // through Sunday) mid-morning, the rankings' biggest movers mid-afternoon.
   // A Monday that's missed is made up on the next run, any day.
   const monday = lastMonday();
-  for (const [kind, from] of [["week", 10], ["movers", 14], ["zones", 16]] as const) {
+  for (const [kind, from] of [["ratings", 9], ["week", 10], ["movers", 14], ["zones", 16]] as const) {
     await attempt(kind, async () => {
       const posted = await checkpoint(`tweet:${kind}`);
       if (posted && posted >= monday) return console.log(`${kind}: this week's already posted.`);
@@ -190,11 +206,12 @@ async function auto() {
         return console.log(`${kind}: waiting until ${from > 12 ? `${from - 12} p.m.` : `${from} a.m.`} Eastern.`);
       }
       // Only on the Monday itself can Sunday's late games still be missing.
-      if (kind !== "movers" && easternDay(new Date()) === monday && !(await nightImported(hour, from + 2))) {
+      const ranking = kind === "movers" || kind === "ratings";
+      if (!ranking && easternDay(new Date()) === monday && !(await nightImported(hour, from + 2))) {
         return console.log(`${kind}: last night's games aren't all imported yet; next run.`);
       }
       // The week is the seven days before its Monday.
-      await weekly(kind, kind === "movers" ? easternDay(new Date()) : addDays(monday, -1), true, monday);
+      await weekly(kind, ranking ? easternDay(new Date()) : addDays(monday, -1), true, monday);
     });
   }
 
@@ -235,14 +252,16 @@ async function daily(kind: "shooters" | "teams", day: string, record: boolean) {
   if (sent && record) await setCheckpoint(`tweet:${kind}`, day);
 }
 
-/** `day` is the last day of the week for the shooters, the day of the ranking for the movers. */
-async function weekly(kind: "week" | "movers" | "zones", day: string, record: boolean, monday = "") {
+/** `day` is the last day of the week for the shooters, the day of the ranking for the movers and the ratings. */
+async function weekly(kind: "week" | "movers" | "zones" | "ratings", day: string, record: boolean, monday = "") {
   const post =
     kind === "week"
       ? await weekPost(db, SEASON, addDays(day, -6), day)
       : kind === "zones"
         ? await zonesPost(db, SEASON, day, true)
-        : await moversPost(db, SEASON, day);
+        : kind === "ratings"
+          ? await ratingsPost(db, SEASON, day)
+          : await moversPost(db, SEASON, day);
   if ("skip" in post) {
     console.log(`${kind}: nothing to post, ${post.skip}.`);
     // Settled for the week, unless it only needs more days to pass.

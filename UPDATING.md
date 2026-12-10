@@ -8,8 +8,8 @@ Most of it updates itself. This is what you do by hand, and where.
 |---|---|---|
 | Shot charts and Top 25: today's finished games | Several times a day (scheduled hourly; GitHub runs about 4) | GitHub → Actions → **Daily update** |
 | Box scores, player stats, yesterday's late games | Once a day, in the first run after 3 a.m. ET; retried by the next run if it fails | GitHub → Actions → **Daily update** |
-| X posts: yesterday's hottest shooters, and hot and cold teams | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
-| X posts: the day's team shot chart (a team that played yesterday) | Once a day, first run after noon ET | Same |
+| X post: yesterday's hottest shooters (The Hot Hand) | Once a day, first run after 6 a.m. ET | The **Post to X** step of Daily update |
+| X posts, weekly: our top 25, shooter of the week, biggest movers, hottest from every zone | Mondays, from 9 a.m. ET | Same |
 
 To run either job now: Actions → pick the job → **Run workflow**. Running
 Daily update by hand also pulls in today's games that have finished.
@@ -82,7 +82,9 @@ to `tweet-previews/`:
 
 ```
 npm run tweet -- shooters                    # The Hot Hand: yesterday's ten hottest shooters
-npm run tweet -- teams                       # yesterday's hot and cold teams
+npm run tweet -- teams                       # yesterday's hot and cold teams (by hand only)
+npm run tweet -- ratings                     # our top 25, the weekly graphic (posts itself on Mondays)
+npm run tweet -- versus --a Texas --b Vanderbilt   # The Verdict: two teams in one image, and a pick (by hand only)
 npm run tweet -- shooters --date 2026-11-14
 npm run tweet -- zones                       # the week's hottest shooter from every zone (Mondays)
 npm run tweet -- week                        # shooter of the week (posts itself on Mondays)
@@ -109,14 +111,26 @@ passed over. To stop all of it, create an empty file named
 unusual enough and it queues nothing; that is on purpose.
 
 
-The players post (The Hot Hand) is the ten hottest shooters and the
-hottest's game shot chart; it never names a player for a cold night. The
-teams post (Hot & Cold) is the list and a game shot chart of the hottest
-and of the coldest. Add `--post` to send one by hand. To
-change the rules: the shot minimums are `MIN_SHOTS` and `MIN_TEAM_SHOTS`
-in `scripts/tweet/shooters.ts`. Each post ends
-with a link to the site; X charged 20 cents for a post with a link when
-this was written.
+The players post (The Hot Hand) is the ten hottest shooters and one
+game shot chart; it never names a player for a cold night. It leads with
+the best-known name of the ten (the one whose team stands highest in our
+ratings, among high-major and top-25 teams), not always the hottest. It
+is the only post that goes out every day. The teams post (Hot & Cold) is
+the list and a game shot chart of the hottest and of the coldest, and
+goes out only when you send it. Add `--post` to send any of them by
+hand. To change the rules: the shot minimums are `MIN_SHOTS` and
+`MIN_TEAM_SHOTS` in `scripts/tweet/shooters.ts`.
+
+The Verdict (`versus`) is for the day's biggest game or storyline: two
+teams' shot charts and their Looks and Makes scores in one image, and a
+pick. The pick is the higher of the two in our ratings unless you add
+`--pick "Vanderbilt"`. It says what the two share ("both unbeaten",
+"both in our top 10") when that is true; otherwise give it with
+`--status "one loss from the top of the SEC"`. It reads the exported
+data, so run it after `npm run export-data`.
+
+No post carries the site link: it goes in a reply underneath, sent
+automatically.
 
 ## Free throws, points per possession
 
