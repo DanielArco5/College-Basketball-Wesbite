@@ -12,6 +12,8 @@
  *   npm run tweet -- ratings                  # our top 25, the weekly ratings graphic
  *   npm run tweet -- versus --a Texas --b Vanderbilt [--pick Texas]
  *                                             # The Verdict: two teams in one image, and a pick (by hand only)
+ *   npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5]
+ *                                             # one game, both teams' shots and where the points came from (by hand only)
  *   npm run tweet -- chart --team "Alabama"   # a team's season shot chart (by hand only)
  *   npm run tweet -- auto --post              # what the scheduled job runs
  *
@@ -49,6 +51,7 @@ import { easternDay } from "./tweet/day";
 import { moversPost } from "./tweet/movers";
 import { ratingsPost } from "./tweet/ratings";
 import { versusPost } from "./tweet/versus";
+import { duelPost } from "./tweet/duel";
 import { shootersPost, teamsPost, weekPost } from "./tweet/shooters";
 import { teamChartPost } from "./tweet/team-chart";
 import { postWithImages, reply, splitLink, xCredentials, xLength } from "./tweet/x";
@@ -77,6 +80,18 @@ async function main() {
     await weekly(kind, end, end === sunday, lastMonday());
   }
   else if (kind === "movers" || kind === "ratings") await weekly(kind, option("--date") ?? easternDay(new Date()), false);
+  else if (kind === "duel") {
+    // By hand only: one game, both teams' shots in one image.
+    //   npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5] [--tag "THE NAME"] [--where "Provo, December 9."] [--caption "..."]
+    const [a, b] = [option("--a"), option("--b")];
+    if (!a || !b) throw new Error('Usage: npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5] [--tag "..."] [--where "..."] [--caption "..."] [--post]');
+    const post = await duelPost(db, SEASON, { a, b, lastMinutes: option("--last") ? Number(option("--last")) : undefined, tag: option("--tag"), where: option("--where") });
+    if ("skip" in post) return console.log(`duel: nothing to post, ${post.skip}.`);
+    console.log(post.summary);
+    // A caption written for the occasion replaces the plain one; "\n" in it is a line break.
+    const caption = option("--caption")?.replace(/\\n/g, "\n");
+    await send(`duel-${post.slug}`, caption ?? post.text, post.svgs);
+  }
   else if (kind === "versus") {
     // By hand only: which two teams is a call about the day's news.
     const [a, b] = [option("--a"), option("--b")];
