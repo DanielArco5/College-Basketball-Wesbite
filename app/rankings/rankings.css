@@ -682,3 +682,69 @@
 .ratings tbody tr:hover { background: rgba(255, 255, 255, 0.07); }
 .ratings tbody tr:first-child td { border-top: 0; }
 .sq-table th button { text-transform: inherit; letter-spacing: inherit; font-weight: inherit; }
+
+/* ── Tables with the teams in them ───────────────────────────────────
+   Still a ruled sheet, but one that could only be this site's: each row
+   carries its team's color in from the left, the rank is set like a
+   number on a scoreboard, and the rating is the loudest thing in the row.
+   Applies to every .ratings table. */
+.ratings-scroll {
+  border-radius: var(--r-l);
+  background: var(--panel);
+  box-shadow: 0 1px 0 rgba(255, 240, 225, 0.04) inset, 0 24px 60px -36px rgba(0, 0, 0, 0.8);
+}
+
+.ratings th {
+  background: #15110E;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink-faint);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+/* The sorted column is underlined in the accent, not boxed in grey. */
+.ratings th.is-sorted {
+  background: #15110E;
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent-warm);
+}
+
+.ratings td { border-top-color: var(--hair-soft); }
+
+/* The team's color washes in from the stripe and is gone a third of the
+   way across; it deepens under the pointer. */
+.rank-top tbody tr:nth-child(even) { background-color: transparent; }
+.rank-top tbody tr {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--team, transparent) 16%, transparent),
+    transparent min(26rem, 45%)
+  );
+  transition: background-color 140ms ease;
+}
+.rank-top tbody tr:hover { background-color: rgba(255, 240, 225, 0.05); }
+.rank-top tbody tr:hover .rank-rk { color: #FFF4F0; }
+
+.rank-top .rank-team { border-left-width: 4px; }
+.rank-top .rank-team > a { font-size: 1.04rem; font-weight: 500; }
+
+.rank-rk {
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  transition: color 140ms ease;
+}
+
+.rank-rating {
+  font-size: 1.3rem !important;
+  font-weight: 600;
+  background: rgba(255, 240, 225, 0.035);
+}
+
+/* On a phone the pinned rank and team cells keep the solid page color
+   they need to hide the columns scrolling under them. */
+@media (max-width: 64rem) {
+  .rank-top tbody tr { background-image: none; }
+}
+
+.rank-movers { border-radius: var(--r-l); }

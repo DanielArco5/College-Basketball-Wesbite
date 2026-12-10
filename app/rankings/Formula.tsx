@@ -219,6 +219,8 @@ type ModelInfo = {
   games: number;
   home_edge: number;
   prior_games: number;
+  /** Share of its pull roster continuity loses with each game played. */
+  continuity_fade?: number;
   /** The most the record can count, as a share of the rating. */
   results_share?: number;
   results_games?: number;
@@ -332,6 +334,15 @@ export function FormulaMethod({ formula }: { formula: Formula }) {
             The data currently puts c at {m.prior_games} games.
           </>
         )}
+        {m?.continuity_fade ? (
+          <>
+            {" "}
+            Roster continuity fades a second way as well: it gives up{" "}
+            {(m.continuity_fade * 100).toFixed(1)}% of its pull with every game a team plays, since who
+            came back matters a little less each time the group that is actually there has played
+            together.
+          </>
+        ) : null}
       </p>
 
       {m ? (

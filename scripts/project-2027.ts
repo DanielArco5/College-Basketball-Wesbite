@@ -196,6 +196,15 @@ const RESULTS_GAMES = 4;
 const BUBBLE_RANKS = [21, 30] as const;
 /** Candidates for how many games the preseason picture is worth; the best predictor wins. */
 const PRIOR_GRID = [1, 2, 3, 4, 6, 8, 12, 16, 24, 36];
+/**
+ * Roster continuity loses this share of its pull with every game a team
+ * plays, on top of the fade every preseason fact gets: who came back says
+ * the most about a team on opening night, and a little less each time
+ * the group that is actually there has played together. Small by design
+ * (the owner asked for 1 to 2 percent a game): after 10 games continuity
+ * keeps 86% of its say, after 30 games 64%.
+ */
+const CONTINUITY_FADE = 0.015;
 /** Shot-quality ratings: the export's copy, or this script's own. */
 const QUALITY_FILES = [`data/${SEASON_TO}/quality.json`, `${CACHE}/quality-${SEASON_TO}.json`];
 /** Days of rank history kept for the trend line. */
@@ -742,6 +751,11 @@ async function main() {
     { key: "sq_def_makes", label: "Shot quality: makes allowed", group: "shots" },
   ];
   const known = KNOWN.map((f) => standardize(f.values));
+  // Continuity alone fades a second way: a small fixed share per game
+  // (CONTINUITY_FADE). Every other known factor keeps all of itself here.
+  const continuityAt = KNOWN.findIndex((f) => f.key === "continuity");
+  const keepOf = (factor: number, played: number) =>
+    factor === continuityAt ? (1 - CONTINUITY_FADE) ** played : 1;
   // Our calls are a known head start, in rating points, not something
   // for the model to estimate.
   const offset = schools.map((name) => ADJUSTMENTS[name]?.points ?? 0);
@@ -756,6 +770,7 @@ async function main() {
     weights: ReturnType<typeof ridge>;
     rating: number[];
     trust: number[];
+    played: number[];
     today: number[][];
     spread: number[];
     k: number[];
@@ -829,7 +844,11 @@ async function main() {
     const trustOf = (played: number[], c: number) => played.map((g) => c / (c + g));
     const rowOf = (g: (typeof games)[number], snap: ReturnType<typeof snapshot>, trust: number[]) => [
       g.site,
-      ...known.map((c) => trust[g.home] * c[g.home] - trust[g.away] * c[g.away]),
+      ...known.map(
+        (c, j) =>
+          trust[g.home] * keepOf(j, snap.played[g.home]) * c[g.home] -
+          trust[g.away] * keepOf(j, snap.played[g.away]) * c[g.away],
+      ),
       ...snap.shown.map((v, j) => (v[g.home] - v[g.away]) / spread[j]),
     ];
 
@@ -870,7 +889,7 @@ async function main() {
     const trust = trustOf(now.played, priorGames);
     const raw = rows.map(
       (_, i) =>
-        trust[i] * (offset[i] + sum(known.map((c, j) => c[i] * weights.beta[1 + j]))) +
+        trust[i] * (offset[i] + sum(known.map((c, j) => keepOf(j, now.played[i]) * c[i] * weights.beta[1 + j]))) +
         sum(now.shown.map((v, j) => (v[i] / spread[j]) * weights.beta[1 + known.length + j])),
     );
     const center = mean(raw);
@@ -878,6 +897,7 @@ async function main() {
       weights,
       rating: raw.map((v) => v - center),
       trust,
+      played: now.played,
       today: now.shown,
       spread,
       k,
@@ -918,7 +938,8 @@ async function main() {
     if (!model) return 0;
     const b = model.weights.beta;
     return (
-      model.trust[i] * sum(KNOWN.map((f, j) => (f.group === group ? known[j][i] * b[1 + j] : 0))) +
+      model.trust[i] *
+        sum(KNOWN.map((f, j) => (f.group === group ? keepOf(j, model.played[i]) * known[j][i] * b[1 + j] : 0))) +
       sum(SHOWN.map((f, j) => (f.group === group ? (model.today[j][i] / model.spread[j]) * b[1 + KNOWN.length + j] : 0)))
     );
   };
@@ -961,6 +982,7 @@ async function main() {
           games: soFar.games.length,
           home_edge: round(model.weights.beta[0], 2),
           prior_games: model.priorGames,
+          continuity_fade: CONTINUITY_FADE,
           results_share: RESULTS_SHARE,
           results_games: RESULTS_GAMES,
           bubble_rating: round(resume.bubble, 1),
@@ -992,7 +1014,7 @@ async function main() {
     },
     params: {
       SHRINK_MINUTES, SHRINK_THREES, PROGRAM_CARRYOVER, PRIOR_WEIGHT, TRANSFER_CREDIT, CONTINUITY_BASE,
-      CONTINUITY_RETURN, RANKED, HONORABLE, RECRUIT_CAP, MIN_MODEL_GAMES,
+      CONTINUITY_RETURN, CONTINUITY_FADE, RANKED, HONORABLE, RECRUIT_CAP, MIN_MODEL_GAMES,
     },
     sources: {
       stats: "CollegeBasketballData season box-score totals, 2025-26",
