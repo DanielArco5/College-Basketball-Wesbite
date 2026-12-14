@@ -1,0 +1,114 @@
+/* The statistical layer: the site reads as a reference for numbers.
+   Small figures (dates, counts, ranks in a line of text) are set in a
+   fixed-width face, table columns keep the condensed face with tabular
+   figures so they stay narrow, tables are tight and ruled like a sheet, corners are square,
+   and a stat's rank is shown as a shade as well as a number.
+   Loaded last from app/layout.tsx; selectors start at `html body` so
+   they win over the page stylesheets that load after it. */
+
+:root {
+  --mono: var(--font-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-s: 2px;
+  --r-m: 3px;
+  --r-l: 5px;
+  --grid: rgba(255, 240, 225, 0.055);
+}
+
+/* ── Figures ─────────────────────────────────────────────────────── */
+html body table { font-variant-numeric: tabular-nums; }
+html body .home-board-net,
+html body .home-board-rk,
+html body .home-card-rows b,
+html body .home-stats dd,
+html body .home-stats strong,
+html body .rank-proof strong,
+html body .masthead-record {
+  font-family: var(--mono);
+  font-feature-settings: "zero" 0;
+  letter-spacing: -0.02em;
+}
+html body .home-stats strong { font-weight: 500; letter-spacing: -0.04em; }
+
+/* ── Tables: tight, ruled, banded ────────────────────────────────── */
+html body .ratings-scroll,
+html body .sheet-scroll {
+  border-radius: var(--r-l);
+  box-shadow: none;
+  background: #1C1713;
+}
+html body .ratings td {
+  padding: 0.3rem 0.55rem;
+  border-top: 1px solid var(--grid);
+}
+/* A rule between columns, the way a printed stat sheet has. */
+html body .ratings td + td,
+html body .ratings th + th { border-left: 1px solid var(--grid); }
+html body .ratings th {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  background: #120E0B;
+  position: sticky;
+  top: 0;
+}
+html body .ratings tbody tr:nth-child(even),
+html body .rank-top tbody tr:nth-child(even) { background-color: rgba(255, 240, 225, 0.028); }
+html body .ratings tbody tr:hover,
+html body .rank-top tbody tr:hover { background-color: rgba(208, 74, 50, 0.1); }
+
+/* The rank and the rating are figures in a column, not headlines. */
+html body .rank-rk {
+  font-family: var(--mono);
+  font-size: 1.02rem;
+  font-weight: 500;
+  display: inline-block;
+  min-width: 1.6em;
+}
+html body .ratings-rk .rank-move { margin-left: 0.25rem; }
+html body .rank-rating {
+  font-size: 0.98rem !important;
+  font-weight: 600;
+  background: rgba(255, 240, 225, 0.04);
+}
+html body .rank-top .rank-team > a { font-size: 0.98rem; }
+html body .ratings .rank-team { padding-left: 2.6rem; }
+html body .ratings .rank-team .team-badge { left: 0.55rem; width: 24px; height: 24px; }
+html body .ratings-team-conf { font-size: 0.78rem; }
+/* Roster additions on one line; the full list is in the tooltip. */
+html body .ratings-adds-line {
+  max-width: 17rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.7rem;
+}
+html body .rank-game { font-size: 0.84rem; }
+html body .rank-sub { font-family: var(--mono); font-size: 0.66rem; letter-spacing: -0.02em; }
+
+/* A stat with its national rank: the value, then the rank in a cell
+   shaded from green (best) through nothing (average) to red (worst). */
+html body .stat-rank {
+  display: inline-block;
+  min-width: 2.3em;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: 2px;
+  font-size: 0.7rem;
+  text-align: right;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--heat-color) calc(var(--heat) * 55%), transparent);
+}
+
+/* ── Other tables on the site ────────────────────────────────────── */
+html body .breakdown td,
+html body .game-log td,
+html body .roster-stats td { border-top: 1px solid var(--grid); }
+html body .breakdown tbody tr:nth-child(even),
+html body .game-log tbody tr:nth-child(even) { background-color: rgba(255, 240, 225, 0.025); }
+
+/* ── Chrome: quieter, squarer ────────────────────────────────────── */
+html body .rank-movers,
+html body .home-board,
+html body .home-card { border-radius: var(--r-l); }
+html body .rank-note { font-family: var(--mono); font-size: 0.72rem; letter-spacing: -0.02em; }
+html body .rank-lede { font-size: 0.98rem; }

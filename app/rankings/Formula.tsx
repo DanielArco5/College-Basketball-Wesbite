@@ -79,7 +79,10 @@ export function FormulaRanking({ ranking, limit }: { ranking: Ranking; limit?: n
                     {r.adjustment && <AdjustBadge adjustment={r.adjustment} />}
                   </span>
                   {r.transfers_in.length > 0 && (
-                    <span className="ratings-adds-line">
+                    <span
+                      className="ratings-adds-line"
+                      title={`Adds ${r.transfers_in.map((t) => `${t.name} (${t.from})`).join(", ")}`}
+                    >
                       Adds {r.transfers_in.map((t) => `${t.name} (${t.from})`).join(", ")}
                     </span>
                   )}

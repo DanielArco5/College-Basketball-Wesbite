@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "@/app/Link";
 
 /** Small pieces the ranking pages share. */
@@ -88,11 +89,25 @@ export function signed(n: number, places = 1) {
 }
 
 /** Value plus its D1 rank underneath, the way the shot chart shows vs D1. */
+/** Division I teams ranked, for shading a rank from best to worst. */
+const TEAMS = 364;
+
 export function Stat({ value, rank }: { value: string; rank: number }) {
   return (
     <>
       {value}
-      <span className="ratings-sub">{rank}</span>
+      <span
+        className="stat-rank"
+        title={`No. ${rank} in Division I`}
+        style={
+          {
+            "--heat": Math.min(1, Math.abs(1 - (2 * (rank - 1)) / (TEAMS - 1))).toFixed(2),
+            "--heat-color": rank <= TEAMS / 2 ? "#3FBF6F" : "#E0523F",
+          } as CSSProperties
+        }
+      >
+        {rank}
+      </span>
     </>
   );
 }

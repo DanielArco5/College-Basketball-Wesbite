@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow, Barlow_Condensed } from "next/font/google";
+import { Barlow, Barlow_Condensed, JetBrains_Mono } from "next/font/google";
 import SiteChrome from "./SiteChrome";
 import SiteFooter from "./SiteFooter";
 import SortTables from "./SortTables";
 import "./globals.css";
+import "./stat-feel.css";
 
 // Served from the site itself: no request to Google before the first
 // paint, and no flash of a fallback face.
@@ -18,6 +19,14 @@ const condensed = Barlow_Condensed({
   variable: "--font-cond",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+// Figures in tables: fixed width, so columns line up digit under digit.
+const mono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -42,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${body.variable} ${condensed.variable} h-full antialiased`}
+      className={`${body.variable} ${condensed.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <SiteChrome />
