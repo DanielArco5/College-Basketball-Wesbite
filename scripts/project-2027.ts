@@ -192,6 +192,25 @@ const RESULTS_SHARE = 0.5;
  * the rating.
  */
 const RESULTS_GAMES = 4;
+/**
+ * Quality wins count on a curve: a win's credit q (1 minus the chance a
+ * borderline Top 25 team wins that game) becomes q x (1 + QUALITY_CURVE x q).
+ * Beating a weak team (q near 0) is worth what it was; beating a very good
+ * one (q near 1) is worth up to twice as much, and the bonus grows faster
+ * the better the opponent. Losses are not curved. A judgment, like
+ * RESULTS_SHARE (owner's call, Dec 14, 2026: competition should count for
+ * more and the best wins should separate teams).
+ */
+const QUALITY_CURVE = 1;
+/**
+ * Where a game was played, counted a second time on top of the home edge
+ * inside the win chance: a road win is worth more than the same win on a
+ * neutral floor, a home win less; a home loss costs more, a road loss less.
+ */
+const SITE_WEIGHT = {
+  win: { home: 0.85, neutral: 1, road: 1.2 },
+  loss: { home: 1.2, neutral: 1, road: 0.85 },
+} as const;
 /** The "borderline Top 25 team" results are measured against: the average of these ranks. */
 const BUBBLE_RANKS = [21, 30] as const;
 /** Candidates for how many games the preseason picture is worth; the best predictor wins. */
@@ -653,12 +672,23 @@ async function main() {
   const live = inSeason(rows.map((r) => r.team_id), d1);
 
   // Shown stats and their ranks: real numbers once a team has played.
-  const shown = rows.map((r) => live.byTeam.get(r.team_id)?.stats ?? {
-    offense: r.proj.offense,
-    oreb: r.proj.oreb,
-    turnovers: r.proj.tovForced - r.proj.tovCommitted,
-    three: r.proj.three,
-    defense: r.proj.defense,
+  const soFar = await seasonSoFar(rows.map((r) => r.team_id), rosters, playerSeasons, playerSeasonsBefore);
+  // Offense and defense are adjusted for who they came against: every
+  // game is two equations, one per offense,
+  //     points per 100 = average + offense(team) - defense(opponent) + home edge
+  // solved for every team at once (lib/team-model.ts), so 120 a trip
+  // against a top-ten schedule outranks 125 against a soft one.
+  const adjusted = adjustedEfficiency(soFar.games, rows.length);
+  const shown = rows.map((r, i) => {
+    const base = live.byTeam.get(r.team_id)?.stats ?? {
+      offense: r.proj.offense,
+      oreb: r.proj.oreb,
+      turnovers: r.proj.tovForced - r.proj.tovCommitted,
+      three: r.proj.three,
+      defense: r.proj.defense,
+    };
+    const adj = adjusted?.[i];
+    return adj ? { ...base, offense: adj.offense, defense: adj.defense } : base;
   });
   const shownParts: Record<WeightKey, number[]> = {
     net: shown.map((x) => x.offense - x.defense),
@@ -713,7 +743,6 @@ async function main() {
   // (lib/team-model.ts); none of them is set by hand.
   const teamIds = rows.map((r) => r.team_id);
   const n = rows.length;
-  const soFar = await seasonSoFar(teamIds, rosters, playerSeasons, playerSeasonsBefore);
   const quality = await shotQuality(new Set(teamIds));
   const index = new Map(teamIds.map((id, i) => [id, i]));
 
@@ -985,6 +1014,8 @@ async function main() {
           continuity_fade: CONTINUITY_FADE,
           results_share: RESULTS_SHARE,
           results_games: RESULTS_GAMES,
+          quality_curve: QUALITY_CURVE,
+          site_weight: SITE_WEIGHT,
           bubble_rating: round(resume.bubble, 1),
           weight_penalty: model.weights.penalty,
           margin_cap: round(soFar.cap, 1),
@@ -1194,13 +1225,19 @@ function winsAboveExpectation(teamIds: number[], rating: number[], homeEdge: num
     const h = g.home === null ? undefined : index.get(g.home);
     const a = g.away === null ? undefined : index.get(g.away);
     const edge = g.neutral ? 0 : homeEdge;
+    // A win earns its credit on the quality curve, a loss costs the
+    // chance itself; both are then weighted by where the game was played.
+    const earned = (won: boolean, p: number, site: "home" | "neutral" | "road") => {
+      const q = 1 - p;
+      return won ? SITE_WEIGHT.win[site] * q * (1 + QUALITY_CURVE * q) : -SITE_WEIGHT.loss[site] * p;
+    };
     if (h !== undefined) {
       const p = a === undefined ? 1 : normalCdf((out.bubble - rating[a] + edge) / sigma);
-      out.wab[h] += (margin > 0 ? 1 : 0) - p;
+      out.wab[h] += earned(margin > 0, p, g.neutral ? "neutral" : "home");
     }
     if (a !== undefined) {
       const p = h === undefined ? 1 : normalCdf((out.bubble - rating[h] - edge) / sigma);
-      out.wab[a] += (margin < 0 ? 1 : 0) - p;
+      out.wab[a] += earned(margin < 0, p, g.neutral ? "neutral" : "road");
     }
   }
   return out;
@@ -1256,6 +1293,9 @@ type SeasonGame = ModelGame & {
   reb: number;
   /** Free throw attempts per field goal attempt, ours minus theirs. */
   ft: number;
+  /** Points per 100 possessions each side scored, uncapped. */
+  offHome: number;
+  offAway: number;
 };
 
 type GameLine = {
@@ -1394,6 +1434,8 @@ async function seasonSoFar(
       tov: (100 * (away.tov - home.tov)) / poss,
       reb: orebPct(home, away) - orebPct(away, home),
       ft: home.fta / Math.max(home.fga, 1) - away.fta / Math.max(away.fga, 1),
+      offHome: (100 * home.pts) / poss,
+      offAway: (100 * away.pts) / poss,
     });
     out.opponents[ia].push(ib);
     out.opponents[ib].push(ia);
@@ -1448,6 +1490,29 @@ async function seasonSoFar(
       `heights known for ${played ? Math.round((100 * measured) / played) : 0}% of minutes.`,
   );
   return out;
+}
+
+/**
+ * Opponent-adjusted offense and defense, points per 100 possessions, for
+ * every team with a game against a rated team; null for the rest and
+ * before there are enough games to fit.
+ */
+function adjustedEfficiency(games: SeasonGame[], n: number): ({ offense: number; defense: number } | null)[] | null {
+  if (games.length < MIN_MODEL_GAMES) return null;
+  const league = mean(games.flatMap((g) => [g.offHome, g.offAway]));
+  // Team i's offense is "team" i, its defense "team" n + i.
+  const sides: ModelGame[] = games.flatMap((g) => [
+    { home: g.home, away: n + g.away, margin: g.offHome - league, site: g.site },
+    { home: g.away, away: n + g.home, margin: g.offAway - league, site: -g.site },
+  ]);
+  const none = Array.from({ length: 2 * n }, () => [] as number[]);
+  const level = fitOnce(sides, none, chooseK(sides, 2 * n), 1).rating;
+  const played = new Set(games.flatMap((g) => [g.home, g.away]));
+  const offAvg = mean([...played].map((i) => level[i]));
+  const defAvg = mean([...played].map((i) => level[n + i]));
+  return Array.from({ length: n }, (_, i) =>
+    played.has(i) ? { offense: league + level[i] - offAvg, defense: league - (level[n + i] - defAvg) } : null,
+  );
 }
 
 /**

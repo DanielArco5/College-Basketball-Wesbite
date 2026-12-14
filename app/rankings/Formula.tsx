@@ -57,8 +57,8 @@ export function FormulaRanking({ ranking, limit }: { ranking: Ranking; limit?: n
               <th scope="col" title="Rank over the season">Trend</th>
               <th scope="col">Last game</th>
               <th scope="col">Next</th>
-              <th scope="col" className="num" title="Points per 100 possessions">Off</th>
-              <th scope="col" className="num" title="Points allowed per 100 possessions">Def</th>
+              <th scope="col" className="num" title="Points per 100 possessions, adjusted for the defenses faced">Off</th>
+              <th scope="col" className="num" title="Points allowed per 100 possessions, adjusted for the offenses faced">Def</th>
             </tr>
           </thead>
           <tbody>
@@ -226,6 +226,10 @@ type ModelInfo = {
   /** The most the record can count, as a share of the rating. */
   results_share?: number;
   results_games?: number;
+  /** How steeply a win's credit grows with the opponent's quality. */
+  quality_curve?: number;
+  /** How much a win or a loss counts by where it was played. */
+  site_weight?: { win: Record<"home" | "neutral" | "road", number>; loss: Record<"home" | "neutral" | "road", number> };
   cv_error: number;
   cv_previous: number;
   cv_baseline: number;
@@ -458,6 +462,24 @@ export function FormulaMethod({ formula }: { formula: Formula }) {
         a full win. A 4&ndash;4 team that the model still likes on paper is pulled down; an
         unbeaten team with good wins is pushed up.
       </p>
+      {m?.quality_curve !== undefined && m.site_weight && (
+        <>
+          <p>
+            Two things then shape that credit. Quality wins count on a curve: the better the
+            opponent, the faster the credit grows, so one win over a top team is worth more than
+            several over the middle of Division I. And where the game was played counts a second
+            time, on top of the home edge inside P: a road win is worth more than the same win on a
+            neutral floor and a home win less, while a home loss costs more and a road loss less.
+          </p>
+          <code className="rank-eq">
+            {`credit for a win  = site x q x (1 + ${m.quality_curve} x q)      q = 1 - P
+cost of a loss    = site x P
+
+site, wins:    road ${m.site_weight.win.road}   neutral ${m.site_weight.win.neutral}   home ${m.site_weight.win.home}
+site, losses:  home ${m.site_weight.loss.home}   neutral ${m.site_weight.loss.neutral}   road ${m.site_weight.loss.road}`}
+          </code>
+        </>
+      )}
       <code className="rank-eq">
         {`final rating = (1 - s) x model rating  +  s x record rating\n\ns = share x games / (games + ${m?.results_games ?? 4})`}
       </code>
@@ -468,8 +490,8 @@ export function FormulaMethod({ formula }: { formula: Formula }) {
         {m?.results_share
           ? `At most, the record is ${Math.round(100 * m.results_share)} percent of a team's rating. `
           : ""}
-        That ceiling, and how quickly the record reaches it, are the only numbers in the whole
-        ranking that are our judgment and not a fit: how much winning should count is a question
+        That ceiling, how quickly the record reaches it, the quality curve and the site weights are
+        the only numbers in the whole ranking that are our judgment and not a fit: how much winning should count is a question
         about what a ranking is for, and no data settles it.
       </p>
 

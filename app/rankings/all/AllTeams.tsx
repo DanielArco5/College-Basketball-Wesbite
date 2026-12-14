@@ -96,8 +96,8 @@ export default function AllTeams({ rows }: { rows: TeamRow[] }) {
               <th scope="col">Last game</th>
               <th scope="col">Next</th>
               <th scope="col" className="num" title="Strength of schedule: average opponent rating so far">SOS</th>
-              <th scope="col" className="num" title="Points per 100 possessions">Off</th>
-              <th scope="col" className="num" title="Points allowed per 100 possessions">Def</th>
+              <th scope="col" className="num" title="Points per 100 possessions, adjusted for the defenses faced">Off</th>
+              <th scope="col" className="num" title="Points allowed per 100 possessions, adjusted for the offenses faced">Def</th>
               <th scope="col" className="num" title="Our shot quality rating: 50 is average, with the national rank underneath">SQ</th>
               <th scope="col" className="num" title="Experience: Division I minutes the current rotation had played before this season">Exp</th>
               <th scope="col" className="num" title="Size: average height on the floor in inches, weighted by minutes">Ht</th>
