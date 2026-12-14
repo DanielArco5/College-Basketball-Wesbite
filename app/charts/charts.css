@@ -45,6 +45,16 @@ body:has(.wrap) {
   margin: 0;
 }
 
+/* The record rides beside the name, smaller and quieter. */
+.masthead-record {
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  vertical-align: 0.35em;
+}
+
 .sub {
   color: var(--ink-dim);
   font-size: 0.95rem;

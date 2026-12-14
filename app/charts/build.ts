@@ -39,6 +39,7 @@ import { playerSliders, teamSliders } from "./percentiles";
 import { GROUP_LABEL, PLAYER_TENDENCIES, TEAM_TENDENCIES, show, type Group, type Score, type Tendency } from "@/lib/tendencies";
 import type { TendencySet } from "./Tendencies";
 import { boardHref } from "@/app/tendencies/href";
+import { currentFormula } from "@/lib/rankings";
 import type { RosterPlayer, RosterSeason, RosterStats } from "./Roster";
 
 /**
@@ -376,6 +377,44 @@ export function playerPage(id: number): { name: string; seasons: SeasonData[] } 
 }
 
 /**
+ * A team's wins and losses in a season, overall and against its own
+ * conference, counted from its finished games. A conference game is any
+ * game against a team in the same conference that season, so a league
+ * tournament game counts too. Null before the team has a result.
+ */
+let live: Map<number, { conf_wins?: number; conf_losses?: number }> | null = null;
+const liveRows = () => (live ??= new Map(currentFormula().rows.map((r) => [r.team_id, r])));
+
+function recordOf(s: Season, id: number, conference: string | null): SeasonData["record"] {
+  let wins = 0;
+  let losses = 0;
+  let confWins = 0;
+  let confLosses = 0;
+  for (const g of getTeamGames(s, id)) {
+    const won = g.result?.startsWith("W");
+    if (!won && !g.result?.startsWith("L")) continue;
+    const opp = g.opponentId === null ? undefined : getTeam(s, g.opponentId);
+    const league = !!conference && !!opp && conferenceOf(opp.id, s, opp.conference) === conference;
+    if (won) {
+      wins++;
+      if (league) confWins++;
+    } else {
+      losses++;
+      if (league) confLosses++;
+    }
+  }
+  if (!(wins + losses)) return null;
+  // This season the conference record is the league's own count, the one
+  // the conference standings page shows: an early-season meeting of two
+  // league members that doesn't count in the standings isn't in it.
+  const row = s === LIVE_SEASON ? liveRows().get(id) : undefined;
+  if (row && typeof row.conf_wins === "number" && typeof row.conf_losses === "number") {
+    return { wins, losses, confWins: row.conf_wins, confLosses: row.conf_losses };
+  }
+  return { wins, losses, confWins, confLosses };
+}
+
+/**
  * A team's name and each season it has a chart for on one side of the
  * ball, newest first. A team with no zone rows at all (new to Division I,
  * nothing tracked yet) still gets its newest season, which renders the
@@ -402,6 +441,7 @@ export function teamPage(
       totals: totals && pickTotals(totals),
       league: leagueTotals(s),
       sub: conference ? { label: conference, href: `/rankings/conferences#${slug(conference)}` } : null,
+      record: recordOf(s, id, conference),
       accent: accentFor(team),
       sliders: teamSliders(s, id, side),
       tendencies: teamTendencies(s, id, side),

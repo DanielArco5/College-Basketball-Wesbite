@@ -38,6 +38,8 @@ export type SeasonData = {
   league: LeagueTotals | null;
   /** Under the name: the team on a player's page, the conference on a team's. */
   sub: { label: string; href: string } | null;
+  /** A team's record that season, overall and in its conference. Players have none. */
+  record?: { wins: number; losses: number; confWins: number; confLosses: number } | null;
   accent: string;
   /** Percentile bars against Division I; null with nothing to rank. */
   sliders: SliderSet | null;
@@ -205,7 +207,15 @@ export default function ChartView({
     >
       <header className="masthead">
         <span className="accent-rule" />
-        <h1>{name}</h1>
+        <h1>
+          {name}
+          {cur.record && (
+            <span className="masthead-record" title="Overall record, with the conference record in parentheses">
+              {" "}
+              {cur.record.wins}-{cur.record.losses} ({cur.record.confWins}-{cur.record.confLosses})
+            </span>
+          )}
+        </h1>
         <p className="sub">
           {cur.sub && (
             <>

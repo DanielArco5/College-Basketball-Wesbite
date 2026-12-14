@@ -48,16 +48,21 @@ export type Ranking = {
 
 export type { Override };
 
+/**
+ * The current ratings: whichever is newer of the snapshot the export read
+ * from the database and the copy `npm run rank` last wrote into this repo
+ * (a local run with --no-publish updates only that one).
+ */
+export function currentFormula(): Formula {
+  const fromExport = getRatings(LIVE_SEASON)?.formula as Formula | undefined;
+  return fromExport && fromExport.generated_at >= bundled.generated_at ? fromExport : (bundled as Formula);
+}
+
 export async function getRanking(): Promise<Ranking> {
   // No export yet, or one from before a snapshot was published, falls
   // back quietly: the bundled file and no hand edits.
   const exported = getRatings(LIVE_SEASON);
-  // Whichever is newer: the snapshot the export read from the database,
-  // or the copy `npm run rank` last wrote into this repo (a local run
-  // with --no-publish updates only that one).
-  const fromExport = exported?.formula as Formula | undefined;
-  const formula =
-    fromExport && fromExport.generated_at >= bundled.generated_at ? fromExport : (bundled as Formula);
+  const formula = currentFormula();
   const overrides = exported?.overrides ?? [];
 
   const known = new Set(formula.rows.map((r) => key(r.school)));
