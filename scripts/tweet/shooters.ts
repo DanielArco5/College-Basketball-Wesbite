@@ -199,20 +199,21 @@ function build(day: Day, by: "player" | "team", ranks: Standing = new Map()): Da
     const theirs = lines(day, "team").find((l) => l.id === best.opponentId && l.gameId === best.gameId);
     const outshot = best.threeM >= 4 && theirs && best.threeM > theirs.threeM;
     return {
+      // The first line is the hook: one plain fact about the night, before
+      // the series name or any shooting line.
       text: [
-        `THE HOT HAND 🔥 ${weekday(day.day)}`,
-        "",
-        `${best.name} (${short(best.teamId)}${rk && rk <= 25 ? `, No. ${rk} in our ratings` : ""}): ` +
-          (best.threeA ? `${best.threeM}/${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
-          (opp ? ` against ${opp}.` : "."),
-        "",
         outshot
-          ? `He made more threes than ${opp} did as a team (${theirs.threeM}).`
-          : place === 1
-            ? "The best shooting night in D1."
-            : "One of the ten best shooting nights in D1.",
+          ? `${best.name} made more threes than ${opp} did. By himself. 🔥`
+          : `${best.name} took ${best.fga} shots on ${weekday(day.day)} and missed ${best.fga - best.fgm}. 🔥`,
         "",
-        "Top 10 ⬇️",
+        (best.threeA ? `${best.threeM}/${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
+          ` for ${short(best.teamId)}${rk && rk <= 25 ? ` (No. ${rk} in our ratings)` : ""}` +
+          (opp ? ` against ${opp}` : "") +
+          (outshot ? ` (${theirs.threeM} threes as a team).` : "."),
+        "",
+        place === 1 ? `The best shooting night in D1 on ${weekday(day.day)}.` : "One of the ten best shooting nights in D1.",
+        "",
+        "THE HOT HAND, top 10 ⬇️",
         "",
         SITE_URL,
       ].join("\n"),

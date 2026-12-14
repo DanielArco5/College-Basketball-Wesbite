@@ -46,15 +46,25 @@ export async function ratingsPost(db: SupabaseClient, season: number, day: strin
   if (top.length < COLS * ROWS) return { skip: `only ${top.length} teams ranked` };
   const record = (r: Row) => (r.wins != null && r.losses != null ? `${r.wins}-${r.losses}` : "");
   const move = (r: Row) => (before.has(r.team_id) ? before.get(r.team_id)! - r.rk : 0);
+  const moved = top.filter((r) => before.has(r.team_id));
+  const up = [...moved].sort((a, b) => move(b) - move(a))[0] as Row | undefined;
+  const down = [...moved].sort((a, b) => move(a) - move(b))[0] as Row | undefined;
   const title = `OUR RATINGS THROUGH ${weeks} WEEK${weeks === 1 ? "" : "S"}`;
 
   return {
+    // The first line is the hook: a new No. 1 if there is one, else the
+    // week's biggest climb. Then the biggest fall, then the series name.
     text: [
-      `${title} 👀`,
+      top[0] && before.has(top[0].team_id) && move(top[0]) > 0
+        ? `There's a new No. 1 in our ratings: ${top[0].school}. 👀`
+        : up && move(up) > 0
+          ? `${up.school} jumped ${move(up)} spots in our ratings this week. 👀`
+          : `${top[0].school} is still No. 1 in our ratings. 👀`,
       "",
-      ...top.slice(0, 5).map((r) => `${r.rk}. ${r.school}${record(r) ? ` (${record(r)})` : ""}`),
+      ...(up && move(up) > 0 ? [`Biggest climb: ${up.school}, up ${move(up)} to No. ${up.rk}.`] : []),
+      ...(down && move(down) < 0 ? [`Biggest fall: ${down.school}, down ${-move(down)} to No. ${down.rk}.`] : []),
       "",
-      "Full top 25 ⬇️",
+      `${title}, full top 25 ⬇️`,
       "",
       `${SITE_URL}/rankings/`,
     ].join("\n"),
