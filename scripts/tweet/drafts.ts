@@ -256,13 +256,13 @@ export function drafts(season: number): Draft[] {
 
   // ── 50/40/90 ──
   const sharp = box
-    .filter((b) => (b.fga ?? 0) >= 60 && (b.three_a ?? 0) >= 25 && (b.fta ?? 0) >= 20 && b.fgm! / b.fga! >= 0.5 && b.three_m! / b.three_a! >= 0.4 && b.ftm! / b.fta! >= 0.9 && names.has(b.player_id))
+    .filter((b) => (b.fga ?? 0) - (b.three_a ?? 0) >= 40 && (b.three_a ?? 0) >= 30 && (b.fta ?? 0) >= 25 && b.fgm! / b.fga! >= 0.5 && b.three_m! / b.three_a! >= 0.4 && b.ftm! / b.fta! >= 0.9 && names.has(b.player_id))
     .sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
   if (sharp.length >= 2 && sharp.length <= 12) {
     const p = sharp[0];
     out.push({
       slug: "50-40-90",
-      text: ["50/40/90 is the rarest shooting line in basketball.", `${word(sharp.length)} players are on pace for it.`, `The leading scorer among them is ${names.get(p.player_id)} (${school.get(p.team_id)}): ${p.points} points on ${Math.round((100 * p.fgm!) / p.fga!)}/${Math.round((100 * p.three_m!) / p.three_a!)}/${Math.round((100 * p.ftm!) / p.fta!)}.`, SITE_URL].join("\n\n"),
+      text: ["50/40/90 is the rarest shooting line in basketball.", `${word(sharp.length)} players are on pace for it.`, `The leading scorer among them is ${names.get(p.player_id)} (${school.get(p.team_id)}): ${p.points} points on ${Math.round((100 * p.fgm!) / p.fga!)}/${Math.round((100 * p.three_m!) / p.three_a!)}/${Math.round((100 * p.ftm!) / p.fta!)}.`, "Min. 40 twos, 30 threes and 25 free throws attempted.", SITE_URL].join("\n\n"),
       svg: barsCard({
         title: "50/40/90 watch",
         subtitle: `50% from the field, 40% from three, 90% at the line · as of ${asOf}`,
@@ -273,7 +273,7 @@ export function drafts(season: number): Draft[] {
           show: `${b.points} pts`,
           lead: i === 0,
         })),
-        footer: `Minimum 60 field goal attempts, 25 threes and 20 free throws. Bar: points. · ${site}`,
+        footer: `Minimum 40 twos, 30 threes and 25 free throws attempted. Bar: points. · ${site}`,
       }),
     });
   }
