@@ -70,7 +70,8 @@ const POST = flag("--post");
 
 async function main() {
   const kind = args[0];
-  if (kind === "shooters" || kind === "teams") await daily(kind, option("--date") ?? easternDay(daysAgo(1)), false);
+  if (kind === "shooters" || kind === "teams") // By hand for yesterday, the players post counts as the day's, so the scheduled job doesn't send it again.
+  await daily(kind, option("--date") ?? easternDay(daysAgo(1)), kind === "shooters" && !option("--date"));
   else if (kind === "zones" && option("--day")) await zonesDay(option("--day")!);
   else if (kind === "week" || kind === "zones") {
     // By hand: the last full Monday-to-Sunday week, and with --post it
@@ -79,7 +80,8 @@ async function main() {
     const end = option("--date") ?? sunday;
     await weekly(kind, end, end === sunday, lastMonday());
   }
-  else if (kind === "movers" || kind === "ratings") await weekly(kind, option("--date") ?? easternDay(new Date()), false);
+  else if (kind === "movers" || kind === "ratings") // By hand for today, it counts as this week's.
+    await weekly(kind, option("--date") ?? easternDay(new Date()), !option("--date"), lastMonday());
   else if (kind === "duel") {
     // By hand only: one game, both teams' shots in one image.
     //   npm run tweet -- duel --a "Utah State" --b "BYU" [--last 5] [--tag "THE NAME"] [--where "Provo, December 9."] [--caption "..."]

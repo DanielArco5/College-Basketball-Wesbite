@@ -209,7 +209,7 @@ function build(day: Day, by: "player" | "team", ranks: Standing = new Map()): Da
         (best.threeA ? `${best.threeM}/${best.threeA} from three, ${made(best)} overall` : `${made(best)} from the field`) +
           ` for ${short(best.teamId)}${rk && rk <= 25 ? ` (No. ${rk} in our ratings)` : ""}` +
           (opp ? ` against ${opp}` : "") +
-          (outshot ? ` (${theirs.threeM} threes as a team).` : "."),
+          (outshot ? ` (${theirs.threeM} ${theirs.threeM === 1 ? "three" : "threes"} as a team).` : "."),
         "",
         place === 1 ? `The best shooting night in D1 on ${weekday(day.day)}.` : "One of the ten best shooting nights in D1.",
         "",
