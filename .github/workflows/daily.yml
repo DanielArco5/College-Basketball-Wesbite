@@ -156,8 +156,11 @@ jobs:
       # morning and shooting teams at noon, each with the game shot charts
       # of the hottest and the coldest. Posts only what's due
       # and never twice; does nothing until the four X_ secrets are set.
+      # PAUSED on 2026-12-21 at the owner's request: scheduled posting to X
+      # is off. To turn it back on, restore `if: ${{ !cancelled() }}` below.
+      # Posting by hand with `npm run tweet` is unaffected.
       - name: Post to X
-        if: ${{ !cancelled() }}
+        if: false
         env:
           X_API_KEY: ${{ secrets.X_API_KEY }}
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
