@@ -3,7 +3,7 @@ import Link from "@/app/Link";
 import TeamBadge from "@/app/TeamBadge";
 import { getArticles } from "@/lib/editorial";
 import { getRanking, type Ranking } from "@/lib/rankings";
-import { FINISHED_SEASON, LIVE_SEASON, getMeta, getQuality, getTeams } from "@/lib/static-data";
+import { FINISHED_SEASON, LIVE_SEASON, getCharted, getMeta, getQuality, getTeams } from "@/lib/static-data";
 import LegacyRedirect from "./LegacyRedirect";
 import { FormulaMethod, FormulaRanking } from "./rankings/Formula";
 import { AllTeamsSection, ConferencesSection } from "./rankings/sections";
@@ -32,9 +32,10 @@ export default async function HomeView({ tab }: { tab: TabKey }) {
   const ranking = await getRanking();
   const { formula } = ranking;
 
-  // Counts sit in the header on every tab. Without them (no export of
-  // last season yet), the line is hidden rather than showing zeros.
-  const counts = getMeta(FINISHED_SEASON)?.counts;
+  // Counts sit in the header on every tab: every shot charted in both
+  // seasons, recounted at each export. Without an export the line is
+  // hidden rather than showing zeros.
+  const counts = getCharted();
 
   return (
     <main id="main" className="home">

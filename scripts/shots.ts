@@ -44,8 +44,10 @@ export async function fetchSeasonShots(db: SupabaseClient<any, any, any>, season
         .order("id")
         .limit(PAGE)
         // A request that never answers (the machine slept, a dropped
-        // connection) would otherwise hang the run for good.
-        .abortSignal(AbortSignal.timeout(45_000));
+        // connection) would otherwise hang the run for good. The first
+        // page has to walk past every earlier season's rows to find this
+        // one's, and can take close to a minute on its own.
+        .abortSignal(AbortSignal.timeout(lastId === 0 ? 180_000 : 45_000));
       if (!res.error) {
         data = res.data;
         break;

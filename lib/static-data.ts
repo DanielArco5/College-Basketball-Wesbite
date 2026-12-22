@@ -175,6 +175,8 @@ export type Meta = {
   } | null;
   teams: number;
   players: number;
+  /** Counted from the shots the export read, so it moves with every shot charted. */
+  charted?: { shots: number; games: number; players: number };
 };
 
 // ── Readers ────────────────────────────────────────────────────────
@@ -183,6 +185,31 @@ export const getTeams = (s: Season) => read<Team[]>(s, "teams.json", []);
 export const getPlayers = (s: Season) => read<PickerPlayer[]>(s, "players.json", []);
 export const getRatings = (s: Season) => read<RatingsFile | null>(s, "ratings.json", null);
 export const getMeta = (s: Season) => read<Meta | null>(s, "meta.json", null);
+
+/**
+ * Every shot charted, both seasons together, for the homepage. Shots and
+ * games add up; a player in both seasons counts once. A season exported
+ * before `charted` existed falls back to the database's own summary.
+ */
+export function getCharted(): { shots: number; games: number; players: number } | null {
+  let shots = 0;
+  let games = 0;
+  let loose = 0;
+  const players = new Set<number>();
+  let any = false;
+  for (const s of SEASONS) {
+    const meta = getMeta(s);
+    const c = meta?.charted ?? meta?.counts;
+    if (!c) continue;
+    any = true;
+    shots += c.shots;
+    games += c.games;
+    const ids = read<number[]>(s, "charted-players.json", []);
+    if (ids.length) for (const id of ids) players.add(id);
+    else loose += c.players;
+  }
+  return any ? { shots, games, players: players.size + loose } : null;
+}
 
 /** One game on a team's schedule, as the export wrote it. */
 export type TeamGame = {

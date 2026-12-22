@@ -612,10 +612,21 @@ async function main() {
     .eq("season", SEASON)
     .maybeSingle();
 
+  // What this export actually read, shot by shot: the homepage's totals.
+  // (site_counts is a materialized view and lags the shot table.)
+  const chartedGames = new Set<number>();
+  const chartedPlayers = new Set<number>();
+  for (const s of shotRows) {
+    chartedGames.add(s.game_id);
+    if (s.player_id) chartedPlayers.add(s.player_id);
+  }
+  write(`${OUT}/charted-players.json`, [...chartedPlayers].sort((a, b) => a - b));
+
   write(`${OUT}/meta.json`, {
     season: SEASON,
     generatedAt: new Date().toISOString(),
     counts: counts ?? null,
+    charted: { shots: shotRows.length, games: chartedGames.size, players: chartedPlayers.size },
     teams: teams.length,
     players: players.length,
   });
