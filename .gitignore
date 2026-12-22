@@ -55,3 +55,6 @@ next-env.d.ts
 /tweet-queue/pending.*
 /tweet-queue/backup.png
 /tweet-queue/log.txt
+
+# Written by `npm run analysis`: leaderboards and headline candidates
+/analysis-out/

@@ -28,7 +28,7 @@ export type Draft = { slug: string; text: string; svg: string; note?: string };
 type Bar = { label: string; sub?: string; value: number; show?: string; lead?: boolean };
 
 /** Horizontal bars, the leader in orange. */
-function barsCard(o: { title: string; subtitle: string; bars: Bar[]; footer: string }) {
+export function barsCard(o: { title: string; subtitle: string; bars: Bar[]; footer: string }) {
   // Few bars are drawn taller and sit in the middle of the card.
   const rowH = Math.min(78, Math.floor(460 / o.bars.length));
   const top = 150 + (460 - rowH * o.bars.length) / 2;
@@ -52,7 +52,7 @@ function barsCard(o: { title: string; subtitle: string; bars: Bar[]; footer: str
 }
 
 /** One big number against one comparison, with a short list beside it. */
-function numberCard(o: {
+export function numberCard(o: {
   tag: string;
   title: string;
   subtitle: string;

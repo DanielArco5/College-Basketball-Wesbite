@@ -18,6 +18,7 @@
     "results": "tsx --env-file=.env.local scripts/game-results.ts",
     "game-logs": "tsx --env-file=.env.local scripts/game-logs.ts",
     "tweet": "tsx --env-file=.env.local scripts/tweet.ts",
+    "analysis": "tsx --env-file=.env.local scripts/analysis.ts",
     "export-data": "tsx --env-file=.env.local scripts/export-data.ts"
   },
   "dependencies": {

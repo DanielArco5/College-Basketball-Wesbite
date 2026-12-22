@@ -99,7 +99,7 @@ async function main() {
     // By hand only: which two teams is a call about the day's news.
     const [a, b] = [option("--a"), option("--b")];
     if (!a || !b) throw new Error('Usage: npm run tweet -- versus --a "Texas" --b "Vanderbilt" [--pick "Texas"] [--status "unbeaten"] [--post]');
-    const post = versusPost(SEASON, { a, b, pick: option("--pick"), status: option("--status") });
+    const post = versusPost(SEASON, { a, b, pick: option("--pick"), status: option("--status"), detail: flag("--detail"), caption: option("--caption")?.replace(/\\n/g, "\n") });
     if ("skip" in post) return console.log(`versus: nothing to post, ${post.skip}.`);
     console.log(post.summary);
     await send(`versus-${post.slug}`, post.text, post.svgs);

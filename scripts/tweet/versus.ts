@@ -50,13 +50,15 @@ type Side = {
   makes: number;
   zones: Map<Zone, ZoneRow>;
   shots: number;
+  /** Possessions a game and shot shares, each with its Division I rank (1 = most). */
+  tend?: Record<string, [number, number]>;
 };
 
 export type VersusPost = { text: string; svgs: string[]; summary: string; slug: string };
 
 export function versusPost(
   season: number,
-  o: { a: string; b: string; pick?: string; status?: string },
+  o: { a: string; b: string; pick?: string; status?: string; caption?: string; detail?: boolean },
 ): VersusPost | { skip: string } {
   const read = (f: string) => JSON.parse(readFileSync(join(process.cwd(), "data", String(season), f), "utf8"));
   const rated = read("ratings.json").formula.rows as {
@@ -70,6 +72,17 @@ export function versusPost(
     month: "long", day: "numeric", timeZone: "America/New_York",
   });
 
+  // --detail: pace and shot mix under each chart, in place of Looks and Makes, and no pick.
+  const tendTeams = o.detail ? (read("tend.json").teams as Record<string, { v: Record<string, [number, number] | undefined> }>) : null;
+  const ranked = (id: number) => {
+    const out: Record<string, [number, number]> = {};
+    for (const k of ["pace", "rim", "mid", "three", "oppRim", "oppMid", "oppThree"]) {
+      const mine = tendTeams![id]?.v[k]?.[0];
+      if (mine == null) continue;
+      out[k] = [mine, 1 + Object.values(tendTeams!).filter((t) => (t.v[k]?.[0] ?? -1) > mine).length];
+    }
+    return out;
+  };
   const side = (name: string): Side | string => {
     const r = rated.find((t) => t.school.toLowerCase() === name.toLowerCase());
     if (!r) return `no rated team named "${name}"`;
@@ -88,6 +101,7 @@ export function versusPost(
       makes: Math.round(q.makingRating),
       zones: new Map(rows.map((z) => [z.zone, z])),
       shots: rows.reduce((n, z) => n + z.attempts, 0),
+      tend: tendTeams ? ranked(r.team_id) : undefined,
     };
   };
   const a = side(o.a);
@@ -97,8 +111,10 @@ export function versusPost(
   if (a.id === b.id) return { skip: "that's the same team twice" };
 
   // The pick: the one named, else the higher of the two in our ratings.
-  let pick = a.rk <= b.rk ? a : b;
-  if (o.pick) {
+  // --pick none: a preview that ends on a question marks neither side.
+  let pick: Side | null = a.rk <= b.rk ? a : b;
+  if (o.pick?.toLowerCase() === "none" || o.detail) pick = null;
+  else if (o.pick) {
     const named = [a, b].find((s) => s.school.toLowerCase() === o.pick!.toLowerCase());
     if (!named) return { skip: `--pick must be ${a.school} or ${b.school}` };
     pick = named;
@@ -114,18 +130,19 @@ export function versusPost(
         : Math.max(a.rk, b.rk) <= 25
           ? "in our top 25"
           : null);
-  if (!status) {
+  if (!status && !o.caption) {
     return { skip: `${a.school} and ${b.school} aren't both unbeaten or both in our top 25: say what they share with --status "..."` };
   }
 
   const numbers = (s: Side) => `${s.school}: ${s.looks} on looks, ${s.makes} on makes.`;
-  const text = [
+  // A caption written for the occasion replaces the plain one; the link still goes in a reply.
+  const text = o.caption ? `${o.caption}\n\n${SITE_URL}/shot-lab/` : [
     `${a.school} (${a.record}) and ${b.school} (${b.record}) are both ${status}, and getting there differently.`,
     "",
     numbers(a),
     numbers(b),
     "",
-    `We'd take ${pick.school}.`,
+    `We'd take ${(pick ?? a).school}.`,
     "",
     `${SITE_URL}/shot-lab/`,
   ].join("\n");
@@ -136,12 +153,34 @@ export function versusPost(
     slug: `${a.school}-${b.school}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     summary: [a, b]
       .map((s) => `${s.school}: ${s.record}, No. ${s.rk} in our ratings, looks ${s.looks}, makes ${s.makes}, ${s.shots} located shots`)
-      .concat(`pick: ${pick.school}${o.pick ? "" : " (the higher in our ratings; --pick to change)"}`)
+      .concat(`pick: ${pick ? pick.school : "none"}${o.pick ? "" : " (the higher in our ratings; --pick to change)"}`)
       .join("\n"),
   };
 }
 
-function card(a: Side, b: Side, pick: Side, asOf: string) {
+const TEAMS = 365;
+const nth = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? `${n}th` : `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`);
+const place = (rank: number) => (rank <= TEAMS / 2 ? `${nth(rank)} most` : `${nth(TEAMS + 1 - rank)} fewest`);
+
+/** Two rows of three: what the offense takes, and what the defense allows. */
+function detailPanel(s: Side, x: number, y: number, h: number) {
+  const t = s.tend!;
+  const row = (ry: number, tag: string, keys: [string, string][]) => `
+    <text x="${x + 20}" y="${ry + 24}" font-size="12" font-weight="700" letter-spacing="1.5" fill="${MUTED}">${tag}</text>
+    ${keys.map(([k, label], i) => {
+      const cx = x + 96 + i * 136;
+      const v = t[k];
+      return v ? `<text x="${cx}" y="${ry + 27}" font-size="24" font-weight="700" fill="${FG}">${Math.round(100 * v[0])}%</text>
+        <text x="${cx + 56}" y="${ry + 18}" font-size="12" fill="${MUTED}">${label}</text>
+        <text x="${cx + 56}" y="${ry + 33}" font-size="12" fill="${MUTED}">${place(v[1])}</text>` : "";
+    }).join("")}`;
+  return `<rect x="${x}" y="${y}" width="${VIEW_W}" height="${h}" rx="14" fill="${PANEL}"/>
+    ${row(y + 12, "TAKES", [["rim", "at the rim"], ["mid", "mid-range"], ["three", "from three"]])}
+    <line x1="${x + 20}" x2="${x + VIEW_W - 20}" y1="${y + h / 2}" y2="${y + h / 2}" stroke="${RULE}"/>
+    ${row(y + h / 2 + 8, "ALLOWS", [["oppRim", "at the rim"], ["oppMid", "mid-range"], ["oppThree", "from three"]])}`;
+}
+
+function card(a: Side, b: Side, pick: Side | null, asOf: string) {
   const defs = `
     <defs>
       <pattern id="low" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -152,12 +191,14 @@ function card(a: Side, b: Side, pick: Side, asOf: string) {
       <clipPath id="court"><rect width="${VIEW_W}" height="${VIEW_H}" rx="6"/></clipPath>
     </defs>`;
   const body = `
-    <text x="56" y="62" font-size="15" font-weight="700" letter-spacing="2.5" fill="${PICK}">THE VERDICT</text>
+    <text x="56" y="62" font-size="15" font-weight="700" letter-spacing="2.5" fill="${PICK}">${pick ? "THE VERDICT" : "TONIGHT"}</text>
     <text x="56" y="106" font-size="38" font-weight="700" fill="${FG}">${esc(clip(`${a.school} vs ${b.school}`, 44))}</text>
     ${defs}
-    ${half(a, 56, "a", pick.id === a.id)}
-    ${half(b, 56 + VIEW_W + GAP, "b", pick.id === b.id)}
+    ${half(a, 56, "a", pick?.id === a.id)}
+    ${half(b, 56 + VIEW_W + GAP, "b", pick?.id === b.id)}
     <text x="${W / 2}" y="${COURT_Y + VIEW_H / 2 + 8}" font-size="22" font-weight="700" fill="${MUTED}" text-anchor="middle">vs</text>`;
+  if (a.tend)
+    return frame(body, `Charts: offense, FG% by zone against the D1 average. Takes and allows: share of shots, with its rank among ${TEAMS} D1 teams. Through ${asOf}.`);
   return frame(
     body,
     `Offense, through ${asOf}. Zones: FG% against the D1 average. Looks and Makes: 0 to 100, 50 is average. Striped: under ${LOW_SAMPLE_SHOTS} shots.`,
@@ -201,7 +242,7 @@ function half(s: Side, x: number, key: string, picked: boolean) {
   return `
     <rect x="${x}" y="${COURT_Y - 34}" width="6" height="24" rx="3" fill="${accent}"/>
     <text x="${x + 18}" y="${COURT_Y - 14}" font-size="26" font-weight="700" fill="${FG}">${esc(clip(s.school, nameW))}</text>
-    <text x="${x + VIEW_W}" y="${COURT_Y - 14}" font-size="17" fill="${MUTED}" text-anchor="end">${s.record}  ·  No. ${s.rk} in our ratings</text>
+    <text x="${x + VIEW_W}" y="${COURT_Y - 14}" font-size="17" fill="${MUTED}" text-anchor="end">${s.tend?.pace ? `${s.record}  ·  ${s.tend.pace[0].toFixed(1)} possessions a game` : `${s.record}  ·  No. ${s.rk} in our ratings`}</text>
     <g transform="translate(${x} ${COURT_Y})">
       <defs><mask id="low-${key}">${zoneShapes((z) => (low(z) ? "#fff" : "#000"))}</mask></defs>
       <g clip-path="url(#court)">
@@ -216,10 +257,10 @@ function half(s: Side, x: number, key: string, picked: boolean) {
       ${corner("corner_3_right", 21, -90)}
       ${corner("corner_3_left", VIEW_W - 21, 90)}
     </g>
-    <rect x="${x}" y="${statY}" width="${VIEW_W}" height="${statH}" rx="14" fill="${PANEL}" ${picked ? `stroke="${PICK}" stroke-width="2"` : ""}/>
+    ${s.tend ? detailPanel(s, x, statY, statH) : `<rect x="${x}" y="${statY}" width="${VIEW_W}" height="${statH}" rx="14" fill="${PANEL}" ${picked ? `stroke="${PICK}" stroke-width="2"` : ""}/>
     ${stat(x + 24, "LOOKS", s.looks, "shot quality,")}
     <line x1="${x + VIEW_W / 2}" x2="${x + VIEW_W / 2}" y1="${statY + 18}" y2="${statY + statH - 18}" stroke="${RULE}"/>
-    ${stat(x + VIEW_W / 2 + 24, "MAKES", s.makes, "shot making,")}
+    ${stat(x + VIEW_W / 2 + 24, "MAKES", s.makes, "shot making,")}`}
     ${
       picked
         ? `<rect x="${x + VIEW_W - 104}" y="${statY - 13}" width="92" height="26" rx="13" fill="${PICK}"/>
