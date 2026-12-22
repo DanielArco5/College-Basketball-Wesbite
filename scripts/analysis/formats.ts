@@ -146,7 +146,7 @@ export async function formats(o: Options) {
     const lead = board[0];
     add("p08-houston-against-the-top-100", !!lead && ctx.school(lead.t) === "Houston", [
       `Houston has led for ${pct(lead.v)} of its minutes against top-100 opponents, the most in Division I.`,
-      `That is ${lead.n} games against teams in the top 100 of my ratings.`,
+      `That is ${lead.n} games against teams in the top 100 of our ratings.`,
     ], () => {
       const all = new Map<number, { led: number; total: number }>();
       for (const r of flow) {
