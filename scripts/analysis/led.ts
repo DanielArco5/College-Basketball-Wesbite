@@ -8,67 +8,27 @@
  * Read-only. Ties count as neither side leading.
  */
 
-import { elapsed } from "./niche";
-import { type Options, context, countedGames, events, neutralGames, option, timeline } from "./shared";
+import { type FlowRow, gameFlow } from "../game-flow";
+import { type Options, context, events, neutralGames, option } from "./shared";
 
-export type FlowRow = { game: number; date: string; team: number; opp: number; site: "home" | "away" | "neutral"; led: number; tied: number; trailed: number; total: number; won: boolean; expected: number };
+export type { FlowRow };
 
+/** The season's game flow from the cached events (scripts/game-flow.ts does the work). */
 export async function flowRows(o: Options): Promise<{ rows: FlowRow[]; ctx: ReturnType<typeof context> }> {
   const ctx = context(o.season);
   const ev = await events(o.season, o.refresh);
-  const tl = timeline(ev);
-  const games = countedGames(ctx, ev, tl);
-  const neutral = neutralGames(o.season, [...games.values()]);
-  const rows: FlowRow[] = [];
-  for (const [id, g] of games) {
-    const plays = tl.byGame.get(id) ?? [];
-    const total = elapsed({ period: Math.max(2, ...plays.map((p) => p.period)), seconds: 0 });
-    let home = 0;
-    let away = 0;
-    let at = 0;
-    const time = { home: 0, tied: 0, away: 0 };
-    for (const p of plays) {
-      if (!p.made) continue;
-      const t = elapsed(p);
-      time[home > away ? "home" : home < away ? "away" : "tied"] += t - at;
-      at = t;
-      if (p.is_home) home += p.value;
-      else away += p.value;
-    }
-    time[home > away ? "home" : home < away ? "away" : "tied"] += total - at;
-    const n = neutral.has(id);
-    rows.push({ game: id, date: g.start_date, team: g.home_team_id, opp: g.away_team_id, site: n ? "neutral" : "home", led: time.home, tied: time.tied, trailed: time.away, total, won: home > away, expected: 0 });
-    rows.push({ game: id, date: g.start_date, team: g.away_team_id, opp: g.home_team_id, site: n ? "neutral" : "away", led: time.away, tied: time.tied, trailed: time.home, total, won: away > home, expected: 0 });
-  }
-  // Expected share led: a logistic curve on the rating gap and the floor, fitted
-  // to every game (a share can't pass 100%, so a straight line won't do).
-  const rating = (id: number) => (ctx.ratings.get(id) as unknown as { rating?: number } | undefined)?.rating ?? NaN;
-  const x = (r: FlowRow) => [1, rating(r.team) - rating(r.opp), r.site === "home" ? 1 : r.site === "away" ? -1 : 0];
-  const fit = rows.filter((r) => x(r).every(Number.isFinite));
-  const beta = [0, 0, 0];
-  const sig = (v: number[]) => 1 / (1 + Math.exp(-(beta[0] * v[0] + beta[1] * v[1] + beta[2] * v[2])));
-  for (let step = 0; step < 30; step++) {
-    const A = [0, 1, 2].map(() => [0, 0, 0]);
-    const g = [0, 0, 0];
-    for (const r of fit) {
-      const v = x(r);
-      const p = sig(v);
-      for (let i = 0; i < 3; i++) {
-        g[i] += v[i] * (r.led / r.total - p);
-        for (let j = 0; j < 3; j++) A[i][j] += v[i] * v[j] * p * (1 - p);
-      }
-    }
-    for (let i = 0; i < 3; i++)
-      for (let k = i + 1; k < 3; k++) {
-        const f = A[k][i] / A[i][i];
-        for (let j = i; j < 3; j++) A[k][j] -= f * A[i][j];
-        g[k] -= f * g[i];
-      }
-    const d = [0, 0, 0];
-    for (let i = 2; i >= 0; i--) d[i] = (g[i] - [0, 1, 2].filter((j) => j > i).reduce((t, j) => t + A[i][j] * d[j], 0)) / A[i][i];
-    for (let i = 0; i < 3; i++) beta[i] += d[i];
-  }
-  for (const r of rows) r.expected = x(r).every(Number.isFinite) ? sig(x(r)) : NaN;
+  const rows = gameFlow({
+    games: ev.games,
+    plays: [
+      ...ev.shots.map((s) => ({ game_id: s.game_id, team_id: s.team_id, period: s.period, seconds: s.seconds_remaining, made: s.made, value: s.score_value === 3 ? 3 : 2, order: s.play_id ?? 0 })),
+      ...ev.fts.map((f) => ({ game_id: f.game_id, team_id: f.team_id, period: f.period, seconds: f.seconds_remaining, made: f.made, value: 1, order: f.play_id ?? 0 })),
+    ],
+    d1: ctx.d1,
+    neutral: neutralGames(o.season, ev.games),
+    rating: (id) => (ctx.ratings.get(id) as unknown as { rating?: number } | undefined)?.rating,
+    rank: (id) => ctx.ratings.get(id)?.rk,
+    conference: (id) => ctx.teams.get(id)?.conference ?? "",
+  });
   return { rows, ctx };
 }
 

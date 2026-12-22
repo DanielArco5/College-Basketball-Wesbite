@@ -47,6 +47,17 @@ refits the model on every shot and re-rates every team and player each
 time it runs. The math is in `lib/shot-quality.ts` and explained on the
 site at /shot-quality/method.
 
+The Explorer (/explorer) reads one file, `public/data/2027/flow.json`:
+who led every game and for how long, a row per team. The 2026-27 export
+writes it every time it runs (`scripts/game-flow.ts`), from the shots and
+free throws already in the database, so the nightly rebuild keeps it
+current with no extra step and no new API calls. It stops the export if
+seconds led and seconds trailed don't match. Two things to know: opponent
+ranks in it are the ratings snapshot the same export read, and neutral
+floors come from the results file `npm run results` saves on the machine
+doing the export. `npm run site` runs that first; the nightly job on
+GitHub now does too (`npm run results -- --no-save`).
+
 ## Change the Top 25 by hand
 
 Supabase → **Table Editor** → `top25_overrides` → **Insert row**:

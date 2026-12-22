@@ -39,6 +39,8 @@
  *                                                    [x, y, made, value x 100, game id]
  *   public/data/<season>/games/team-<id>.json        every game's shots, both sides,
  *                                                    keyed by game id
+ *   public/data/<season>/flow.json                   who led each game and for how
+ *                                                    long, a row per team (Explorer)
  *   public/data/<season>/shots/team-<id>.json        shots taken
  *   public/data/<season>/shots/team-def-<id>.json    shots allowed
  */
@@ -47,14 +49,16 @@
 // written out again.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { zoneOf } from "../lib/court";
 import { buildEfficiency } from "../lib/efficiency";
 import { makeChance } from "../lib/shot-quality";
 import { buildQuality } from "../lib/shot-quality-build";
 import { buildTendencies } from "../lib/tendencies";
-import { LIVE_SEASON } from "../lib/static-data";
+import { conferenceOf } from "../lib/conferences";
+import { LIVE_SEASON, type Season } from "../lib/static-data";
+import { flowFile, gameFlow, neutralFrom } from "./game-flow";
 import { fetchSeasonShots } from "./shots";
 
 const SEASON = Number(process.env.EXPORT_SEASON ?? 2026);
@@ -374,7 +378,7 @@ async function main() {
   );
   const freeThrows = await fetchAll<any>(
     "free_throw_events",
-    "source_play_id, team_id, opponent_id, player_id, made, shot_no, trip_id, trip_kind",
+    "source_play_id, play_id, game_id, period, seconds_remaining, team_id, opponent_id, player_id, made, shot_no, trip_id, trip_kind",
     (q) => q.eq("season", SEASON).order("source_play_id")
   ).catch((e) => {
     // The table is newer than the rest (supabase/free-throws.sql).
@@ -509,6 +513,37 @@ async function main() {
     (q) => q.eq("season", SEASON).order("id")
   );
   const gameOf = new Map<number, any>(gameRows.map((g) => [g.id, g]));
+
+  // ── Game flow, for the Explorer ──────────────────────────────────
+  // Needs free throws in order, which exist from 2026-27 on, and the
+  // ratings snapshot written above. Neutral floors come from the results
+  // file `npm run results` caches; without it they count as home games.
+  if (freeThrows.length) {
+    const ratingRows: any[] = existsSync(`${OUT}/ratings.json`) ? JSON.parse(readFileSync(`${OUT}/ratings.json`, "utf8")).formula?.rows ?? [] : [];
+    const ratingOf = new Map<number, any>(ratingRows.map((r) => [r.team_id, r]));
+    const resultsFile = `scripts/.cache/results-${SEASON}.json`;
+    const results = existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, "utf8")) : null;
+    if (!results) console.log("  flow: no results file, so no neutral floors (run `npm run results -- --no-save` first)");
+    const conferenceOfTeam = new Map<number, string>(teams.map((t: any) => [t.id, conferenceOf(t.id, SEASON as Season, t.conference) ?? ""]));
+    const flow = gameFlow({
+      games: gameRows,
+      plays: [
+        ...shotRows.map((s) => ({ game_id: s.game_id, team_id: s.team_id, period: s.period, seconds: s.seconds_remaining, made: s.made, value: s.score_value === 3 ? 3 : 2, order: s.play_id ?? 0 })),
+        ...freeThrows.map((f: any) => ({ game_id: f.game_id, team_id: f.team_id, period: f.period, seconds: f.seconds_remaining, made: !!f.made, value: 1, order: f.play_id ?? 0 })),
+      ],
+      d1: new Set(teamName.keys()),
+      neutral: neutralFrom(results, gameRows),
+      rating: (id) => ratingOf.get(id)?.rating,
+      rank: (id) => ratingOf.get(id)?.rk,
+      conference: (id) => conferenceOfTeam.get(id) ?? "",
+    });
+    let led = 0;
+    let trailed = 0;
+    for (const r of flow) (led += r.led), (trailed += r.trailed);
+    if (led !== trailed) throw new Error(`flow: seconds led (${led}) and trailed (${trailed}) differ`);
+    write(`${PUB}/flow.json`, flowFile(SEASON, flow));
+    console.log(`flow: ${flow.length / 2} games, ${flow.length} rows, ${ratingRows.length ? "with" : "without"} ratings`);
+  }
   // Opponents outside Division I need a name too.
   const everyTeam = await fetchAll<any>("teams", "id, school", (q) => q.order("id"));
   const anyName = new Map<number, string>(everyTeam.map((t) => [t.id, t.school]));
@@ -616,9 +651,14 @@ async function main() {
   // (site_counts is a materialized view and lags the shot table.)
   const chartedGames = new Set<number>();
   const chartedPlayers = new Set<number>();
+  // A charted shot is one with a spot on the floor; a charted player is a
+  // Division I player with at least one.
+  let chartedShots = 0;
   for (const s of shotRows) {
+    if (s.x == null || s.y == null) continue;
+    chartedShots++;
     chartedGames.add(s.game_id);
-    if (s.player_id) chartedPlayers.add(s.player_id);
+    if (s.player_id && teamName.has(s.team_id)) chartedPlayers.add(s.player_id);
   }
   write(`${OUT}/charted-players.json`, [...chartedPlayers].sort((a, b) => a - b));
 
@@ -626,7 +666,7 @@ async function main() {
     season: SEASON,
     generatedAt: new Date().toISOString(),
     counts: counts ?? null,
-    charted: { shots: shotRows.length, games: chartedGames.size, players: chartedPlayers.size },
+    charted: { shots: chartedShots, games: chartedGames.size, players: chartedPlayers.size },
     teams: teams.length,
     players: players.length,
   });

@@ -12,6 +12,8 @@ export type ShotRow = RawShot & {
   /** Row id: play order within a second, for the play-type labels. */
   id: number;
   period: number | null;
+  /** The play's place in the game's play-by-play: the order of scores (scripts/game-flow.ts). */
+  play_id: number | null;
   /** Only ever recorded on a make. */
   assisted: boolean;
 };
@@ -37,7 +39,7 @@ export async function fetchSeasonShots(db: SupabaseClient<any, any, any>, season
       const res = await db
         .from("shot_events")
         .select(
-          "id, game_id, player_id, team_id, opponent_id, play_type, score_value, made, x, y, seconds_remaining, zone, period, assisted",
+          "id, play_id, game_id, player_id, team_id, opponent_id, play_type, score_value, made, x, y, seconds_remaining, zone, period, assisted",
         )
         .eq("season", season)
         .gt("id", lastId)
@@ -74,6 +76,7 @@ export async function fetchSeasonShots(db: SupabaseClient<any, any, any>, season
         zone: s.zone,
         id: s.id,
         period: s.period,
+        play_id: s.play_id,
         assisted: !!s.assisted,
       });
     }

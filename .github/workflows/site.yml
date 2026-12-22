@@ -69,6 +69,13 @@ jobs:
         if: steps.last.outputs.cache-hit != 'true'
         run: EXPORT_SEASON=2026 npm run export-data
 
+      # Which games were on a neutral floor, for the Explorer's game-flow file.
+      # ESPN's public scoreboard, no CBBD calls; --no-save leaves the database alone.
+      # If ESPN is down the export still runs, counting those games as home games.
+      - name: Results file (neutral floors)
+        continue-on-error: true
+        run: npm run results -- --no-save
+
       # Read-only: the rankings it picks up are the ones daily.yml published.
       - name: Export 2026-27
         run: EXPORT_SEASON=2027 npm run export-data
