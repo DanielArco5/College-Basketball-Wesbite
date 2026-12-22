@@ -290,9 +290,10 @@ export function courtCard(o: {
   big: string;
   bigLabel: string;
   rows: [string, string][];
+  hue?: string;
   footer: string;
 }) {
-  const hue = HUE.green;
+  const hue = o.hue ?? HUE.green;
   const k = 1.34;
   const cw = VIEW_W * k;
   const px = 600;
@@ -796,4 +797,134 @@ export function barsCard(o: {
        <text x="${x(o.reference.value).toFixed(1)}" y="${bottom + 26}" font-size="15" font-weight="700" fill="${FG}" text-anchor="middle">${esc(o.reference.label)} ${o.show(o.reference.value)}</text>`
     : "";
   return frame(`${head(o, hue)}\n${rows.join("\n")}\n${ref}`, o.footer);
+}
+
+// ── Every game on one plot ─────────────────────────────────────────
+
+/** Each game's margin as its own line on one plot, with a level to clear and each game's peak marked. */
+export function overlayCard(o: {
+  tag?: string;
+  title: string;
+  subtitle: string;
+  games: { label: string; flow: Flow; total: number }[];
+  /** The margin every game is measured against. */
+  level: { value: number; label: string };
+  /** How many peaks to name, highest and lowest. */
+  footer: string;
+  hue?: string;
+}) {
+  const hue = o.hue ?? HUE.green;
+  const x0 = L + 64;
+  const x1 = R - 190;
+  const y0 = 170;
+  const y1 = 590;
+  const all = o.games.flatMap((g) => g.flow.map((p) => p.margin));
+  const hi = Math.ceil((Math.max(...all) + 2) / 10) * 10;
+  const lo = Math.floor((Math.min(...all, 0) - 2) / 10) * 10;
+  const x = (t: number) => x0 + ((x1 - x0) * Math.min(t, 2400)) / 2400;
+  const y = (m: number) => y1 - ((y1 - y0) * (m - lo)) / (hi - lo);
+  const ticks: number[] = [];
+  for (let v = lo; v <= hi; v += 10) ticks.push(v);
+  const peaks = o.games.map((g) => ({ g, p: g.flow.reduce((a, q) => (q.margin > a.margin ? q : a), g.flow[0]) })).sort((a, b) => b.p.margin - a.p.margin);
+  // Peak names go down the right edge in order, joined to their dots.
+  const slot = (y1 - y0 - 10) / Math.max(peaks.length, 1);
+  return frame(
+    `${head(o, hue)}
+    <rect x="${x0}" y="${y(hi)}" width="${x1 - x0}" height="${y(o.level.value) - y(hi)}" fill="${hue}" opacity="0.09"/>
+    ${ticks.map((v) => `<line x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? MUTED : RULE}" stroke-width="${v === 0 ? 1.5 : 1}"/><text x="${x0 - 12}" y="${y(v) + 5}" font-size="15" fill="${MUTED}" text-anchor="end">${v === 0 ? "Tied" : v > 0 ? `+${v}` : `−${-v}`}</text>`).join("")}
+    <line x1="${x(1200)}" x2="${x(1200)}" y1="${y0}" y2="${y1}" stroke="${RULE}"/>
+    ${o.games.map((g) => `<path d="${stepPath(g.flow.filter((p) => p.t <= 2400), 2400, x, y)}" fill="none" stroke="${hue}" stroke-width="2" stroke-linejoin="round" opacity="0.62"/>`).join("")}
+    <line x1="${x0}" x2="${x1}" y1="${y(o.level.value)}" y2="${y(o.level.value)}" stroke="${FG}" stroke-width="2" stroke-dasharray="7 6"/>
+    <text x="${x0 + 10}" y="${y(o.level.value) - 9}" font-size="17" font-weight="700" fill="${FG}" paint-order="stroke" stroke="${BG}" stroke-width="5">${esc(o.level.label)}</text>
+    ${peaks.map(({ g, p }, i) => {
+      const ly = y0 + 16 + i * slot;
+      const px = x(p.t);
+      const py = y(p.margin);
+      return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="6" fill="${FG}" stroke="${BG}" stroke-width="2"/>
+        <text x="${x1 + 20}" y="${ly}" font-size="16" fill="${FG}"><tspan font-weight="700">+${p.margin}</tspan> ${esc(clip(g.label, 15))}</text>`;
+    }).join("")}
+    <text x="${x0}" y="${y1 + 24}" font-size="15" fill="${MUTED}">Tip</text>
+    <text x="${x(1200)}" y="${y1 + 24}" font-size="15" fill="${MUTED}" text-anchor="middle">Half</text>
+    <text x="${x1}" y="${y1 + 24}" font-size="15" fill="${MUTED}" text-anchor="end">Final</text>
+    <text x="${x1 + 20}" y="${y0 - 8}" font-size="14" font-weight="700" letter-spacing="1.5" fill="${MUTED}">BIGGEST LEAD</text>`,
+    o.footer,
+  );
+}
+
+// ── Two measures, every team ───────────────────────────────────────
+
+export function scatterCard(o: {
+  tag?: string;
+  title: string;
+  subtitle: string;
+  points: { label: string; x: number; y: number; lead?: boolean; name?: boolean }[];
+  xLabel: string;
+  yLabel: string;
+  /** Averages to rule off on each axis. */
+  cross: { x: number; y: number; label: string };
+  show: (v: number) => string;
+  footer: string;
+  hue?: string;
+}) {
+  const hue = o.hue ?? HUE.red;
+  const x0 = L + 70;
+  const x1 = R - 30;
+  const y0 = 150;
+  const y1 = 568;
+  const xs = o.points.map((p) => p.x);
+  const ys = o.points.map((p) => p.y);
+  const pad = (a: number, b: number) => (b - a) * 0.07;
+  const xl = Math.min(...xs) - pad(Math.min(...xs), Math.max(...xs));
+  const xh = Math.max(...xs) + pad(Math.min(...xs), Math.max(...xs));
+  const yl = Math.min(...ys) - pad(Math.min(...ys), Math.max(...ys));
+  const yh = Math.max(...ys) + pad(Math.min(...ys), Math.max(...ys));
+  const x = (v: number) => x0 + ((x1 - x0) * (v - xl)) / (xh - xl);
+  const y = (v: number) => y1 - ((y1 - y0) * (v - yl)) / (yh - yl);
+  const ticks = (a: number, b: number) => {
+    const step = b - a > 0.5 ? 0.2 : b - a > 0.25 ? 0.1 : 0.05;
+    const out: number[] = [];
+    for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(Number(v.toFixed(4)));
+    return out;
+  };
+  const named = o.points.filter((p) => p.name || p.lead);
+  const placed: { x: number; y: number; w: number }[] = [];
+  const labels = named.sort((a, b) => Number(b.lead ?? false) - Number(a.lead ?? false)).map((p) => {
+    const size = p.lead ? 24 : 17;
+    const w = p.label.length * size * 0.6;
+    const px = x(p.x);
+    const py = y(p.y);
+    // Try left of the dot first (the lead sits at the right edge), then other sides.
+    const gap = p.lead ? 26 : 14;
+    const tries = [
+      { x: px - gap - w, y: py + 6 }, { x: px + gap, y: py + 6 }, { x: px - w / 2, y: py - gap - 4 }, { x: px - w / 2, y: py + gap + 16 },
+      { x: px - gap - w, y: py - 16 }, { x: px + gap, y: py - 16 }, { x: px - gap - w, y: py + 28 }, { x: px + gap, y: py + 28 },
+      { x: px - gap - w - 30, y: py - 34 }, { x: px - gap - w - 30, y: py + 44 }, { x: px + gap + 20, y: py + 44 }, { x: px - w - 60, y: py + 6 },
+    ];
+    // A label keeps clear of other labels and of every named dot but its own.
+    const dots = named.filter((q) => q !== p).map((q) => ({ x: x(q.x), y: y(q.y) }));
+    const fits = (t: { x: number; y: number }) =>
+      t.x >= x0 + 4 && t.x + w <= x1 + 26 && t.y - size >= y0 - 6 && t.y <= y1 - 4 &&
+      !placed.some((q) => t.x < q.x + q.w + 6 && q.x < t.x + w + 6 && Math.abs(t.y - q.y) < 24) &&
+      !dots.some((d) => d.x > t.x - 10 && d.x < t.x + w + 10 && d.y > t.y - size - 6 && d.y < t.y + 10);
+    const at = tries.find(fits);
+    if (!at) return "";
+    placed.push({ ...at, w });
+    return `<line x1="${x(p.x).toFixed(1)}" y1="${y(p.y).toFixed(1)}" x2="${(at.x + w / 2 < px ? at.x + w + 3 : at.x - 3).toFixed(1)}" y2="${(at.y - size / 3).toFixed(1)}" stroke="${MUTED}" stroke-width="1"/>
+      <text x="${at.x.toFixed(1)}" y="${at.y.toFixed(1)}" font-size="${size}" font-weight="${p.lead ? 700 : 500}" fill="${FG}" paint-order="stroke" stroke="${BG}" stroke-width="5">${esc(p.label)}</text>`;
+  });
+  return frame(
+    `${head(o, hue)}
+    ${ticks(xl, xh).map((v) => `<line x1="${x(v)}" x2="${x(v)}" y1="${y0}" y2="${y1}" stroke="${RULE}"/><text x="${x(v)}" y="${y1 + 22}" font-size="15" fill="${MUTED}" text-anchor="middle">${o.show(v)}</text>`).join("")}
+    ${ticks(yl, yh).map((v) => `<line x1="${x0}" x2="${x1}" y1="${y(v)}" y2="${y(v)}" stroke="${RULE}"/><text x="${x0 - 10}" y="${y(v) + 5}" font-size="15" fill="${MUTED}" text-anchor="end">${o.show(v)}</text>`).join("")}
+    <line x1="${x(o.cross.x)}" x2="${x(o.cross.x)}" y1="${y0}" y2="${y1}" stroke="${MUTED}" stroke-dasharray="5 5"/>
+    <line x1="${x0}" x2="${x1}" y1="${y(o.cross.y)}" y2="${y(o.cross.y)}" stroke="${MUTED}" stroke-dasharray="5 5"/>
+    <text x="${x(o.cross.x) + 8}" y="${y0 + 16}" font-size="15" fill="${MUTED}">${esc(o.cross.label)}</text>
+    ${o.points.filter((p) => !p.lead && !p.name).map((p) => `<circle cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="5.5" fill="${QUIET}" opacity="0.75"/>`).join("")}
+    ${o.points.filter((p) => p.name && !p.lead).map((p) => `<circle cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="7" fill="#A89A8A" stroke="${BG}" stroke-width="2"/>`).join("")}
+    ${o.points.filter((p) => p.lead).map((p) => `<circle cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="20" fill="${hue}" opacity="0.22"/><circle cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="10" fill="${hue}" stroke="${BG}" stroke-width="2"/>`).join("")}
+    ${labels.join("")}
+    <text x="${(x0 + x1) / 2}" y="${y1 + 48}" font-size="17" font-weight="700" fill="${FG}" text-anchor="middle">${esc(o.xLabel)} →</text>
+    <text transform="translate(${L + 8}, ${(y0 + y1) / 2}) rotate(-90)" font-size="17" font-weight="700" fill="${FG}" text-anchor="middle">${esc(o.yLabel)} →</text>`,
+    o.footer,
+  );
 }

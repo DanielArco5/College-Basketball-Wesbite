@@ -15,17 +15,16 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { toPng } from "../tweet/render";
 import { SITE_URL, xLength } from "../tweet/x";
-import { HUE, barsCard, columnsCard, stripCard, tilesCard, unitsCard } from "./charts";
+import { type Flow, HUE, courtCard, multiplesCard, overlayCard, scatterCard, stripCard, tilesCard } from "./charts";
 import { flowRows } from "./led";
 import { elapsed } from "./niche";
 import { type Options, context, countedGames, events, timeline } from "./shared";
 
 const site = "collegebasketballtalk.com";
-const short = (team: string, max = 15) => (team.length > max ? `${team.slice(0, max - 1)}.` : team);
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
-type T = { g: number; team: number; opp: number; date: string; pts: number; opts: number; h1: number; h2: number; ta: number; fga: number; maxLead: number; led: number; trailed: number; total: number };
+type T = { g: number; team: number; opp: number; date: string; pts: number; opts: number; h1: number; h2: number; ta: number; tm: number; fga: number; maxLead: number; led: number; trailed: number; total: number };
 
 export async function formats(o: Options) {
   const ctx = context(o.season);
@@ -43,12 +42,12 @@ export async function formats(o: Options) {
     const plays = tl.byGame.get(g.id) ?? [];
     const total = elapsed({ period: Math.max(2, ...plays.map((p) => p.period)), seconds: 0 });
     for (const [team, opp] of [[g.home_team_id, g.away_team_id], [g.away_team_id, g.home_team_id]]) {
-      const r: T = { g: g.id, team, opp, date: g.start_date, pts: 0, opts: 0, h1: 0, h2: 0, ta: 0, fga: 0, maxLead: 0, led: 0, trailed: 0, total };
+      const r: T = { g: g.id, team, opp, date: g.start_date, pts: 0, opts: 0, h1: 0, h2: 0, ta: 0, tm: 0, fga: 0, maxLead: 0, led: 0, trailed: 0, total };
       let m = 0;
       let at = 0;
       for (const p of plays) {
         const mine = p.team_id === team;
-        if (p.kind === "fg" && mine) (r.fga++, p.value === 3 && r.ta++);
+        if (p.kind === "fg" && mine) (r.fga++, p.value === 3 && (r.ta++, p.made && r.tm++));
         if (!p.made) continue;
         const t = elapsed(p);
         if (m > 0) r.led += t - at;
@@ -72,6 +71,11 @@ export async function formats(o: Options) {
   const teams = [...by].filter(([, l]) => l.length >= 5);
   const every = (f: (r: T) => boolean) => teams.filter(([, l]) => l.every(f)).map(([t]) => t);
   const result = (r: T) => `${r.pts > r.opts ? "W" : "L"} ${r.pts}-${r.opts}`;
+  /** A game's margin after every score, from one team's side. */
+  const flowOf = (r: T): Flow => {
+    let m = 0;
+    return (tl.byGame.get(r.g) ?? []).filter((p) => p.made).map((p) => ({ t: elapsed(p), margin: (m += p.team_id === r.team ? p.value : -p.value) }));
+  };
   const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
 
   // ── 1. Every game ──
@@ -98,13 +102,13 @@ export async function formats(o: Options) {
     add("p05-ole-miss-double-digit-leads", only.length === 1 && only[0] === t, [
       `Ole Miss has led by double digits in all ${l.length} of its games. No other team in Division I has.`,
       `Its average biggest lead: ${avg(l.map((r) => r.maxLead)).toFixed(1)} points.`,
-    ], () => tilesCard({
+    ], () => overlayCard({
       tag: `OLE MISS · UP 10 OR MORE IN EVERY GAME`,
       title: "Ole Miss has been up 10 on everybody",
-      subtitle: `Its largest lead in every game this season · through ${asOf}`,
-      tiles: l.map((r) => ({ top: ctx.school(r.opp), big: `+${r.maxLead}`, sub: result(r), value: r.maxLead, on: r.maxLead >= 10 })),
-      onLabel: "Led by 10 or more",
-      footer: `Games between Division I teams, in order. The only team to lead every game by 10. · ${site}`,
+      subtitle: `The score margin through all ${l.length} of its games, one line each · through ${asOf}`,
+      games: l.map((r) => ({ label: ctx.school(r.opp), flow: flowOf(r), total: r.total })),
+      level: { value: 10, label: "Up 10" },
+      footer: `Games between Division I teams. Dots mark each game's biggest lead. The only team to lead every game by 10. · ${site}`,
     }));
   }
 
@@ -116,14 +120,13 @@ export async function formats(o: Options) {
     add("p04-cincinnati-most-of-every-game", only.length === 1 && only[0] === t, [
       `Cincinnati has led for more than half of every one of its ${l.length} games. No other team in Division I has.`,
       `It has led for ${pct(l.reduce((s, r) => s + r.led, 0) / l.reduce((s, r) => s + r.total, 0))} of its minutes this season.`,
-    ], () => columnsCard({
+    ], () => multiplesCard({
       tag: `CINCINNATI · IN FRONT ALL SEASON`,
       title: "Cincinnati plays from ahead",
-      subtitle: `Share of each game Cincinnati spent in the lead · through ${asOf}`,
-      games: l.map((r) => ({ label: ctx.school(r.opp), value: Math.round((100 * r.led) / r.total), lead: true })),
-      reference: { value: 50, label: "" },
-      show: (v) => `${v}%`,
-      xLabel: "Dashed line: half the game",
+      subtitle: `The score margin through every game this season · through ${asOf}`,
+      games: l.map((r) => ({ opponent: ctx.school(r.opp), result: `Led ${Math.round((100 * r.led) / r.total)}% · ${result(r)}`, flow: flowOf(r), total: r.total, mark: r.pts > r.opts })),
+      markLabel: "Won",
+      split: { at: 1200, label: "Halftime" },
       footer: `Games between Division I teams, in order. Ties count as neither side leading. · ${site}`,
     }));
   }
@@ -144,16 +147,28 @@ export async function formats(o: Options) {
     add("p08-houston-against-the-top-100", !!lead && ctx.school(lead.t) === "Houston", [
       `Houston has led for ${pct(lead.v)} of its minutes against top-100 opponents, the most in Division I.`,
       `That is ${lead.n} games against teams in the top 100 of my ratings.`,
-    ], () => barsCard({
-      tag: "AGAINST TOP-100 OPPONENTS ONLY",
-      title: "Houston leads the good teams too",
-      subtitle: `Share of minutes led against the top 100 of our ratings · five such games or more · through ${asOf}`,
-      rows: board.slice(0, 10).map((x, i) => ({ label: ctx.school(x.t), sub: `${x.n} games`, value: x.v, lead: i === 0 })),
-      reference: { value: d1, label: "D-I average" },
-      show: pct,
-      hue: HUE.red,
-      footer: `Games between Division I teams. Ties count as neither side leading. · ${site}`,
-    }));
+    ], () => {
+      const all = new Map<number, { led: number; total: number }>();
+      for (const r of flow) {
+        const a = all.get(r.team) ?? { led: 0, total: 0 };
+        all.set(r.team, a);
+        a.led += r.led;
+        a.total += r.total;
+      }
+      const overall = [...all.values()].reduce((t, a) => t + a.led, 0) / [...all.values()].reduce((t, a) => t + a.total, 0);
+      return scatterCard({
+        tag: "AGAINST TOP-100 OPPONENTS ONLY",
+        title: "Houston leads the good teams too",
+        subtitle: `Share of minutes led in all games (across) and against the top 100 (up) · ${board.length} teams · through ${asOf}`,
+        points: board.map((x, i) => ({ label: `${ctx.school(x.t)} ${pct(x.v)}`, x: all.get(x.t)!.led / all.get(x.t)!.total, y: x.v, lead: i === 0, name: i > 0 && i < 5 })),
+        xLabel: "Share of minutes led, all games",
+        yLabel: "Against the top 100",
+        cross: { x: overall, y: d1, label: "Division I averages" },
+        show: pct,
+        hue: HUE.red,
+        footer: `Games between Division I teams. Teams with five games against the top 100 of our ratings. Ties count as neither side leading. · ${site}`,
+      });
+    });
   }
 
   // ── 3. One number against the country ──
@@ -183,17 +198,22 @@ export async function formats(o: Options) {
     add("p07-alabama-threes", ctx.school(lead.t) === "Alabama", [
       `Alabama takes ${pct(lead.v)} of its shots from three. The Division I average is ${pct(d1)}.`,
       `No team in the country shoots more of them.`,
-    ], () => barsCard({
-      tag: "SHARE OF SHOTS FROM THREE",
-      title: "Nobody lets it fly like Alabama",
-      subtitle: `Threes as a share of all field goal attempts, the ten highest in Division I · through ${asOf}`,
-      rows: board.slice(0, 10).map((x, i) => ({ label: ctx.school(x.t), sub: `${by.get(x.t)!.reduce((s, r) => s + r.ta, 0)} threes`, value: x.v, lead: i === 0 })),
-      reference: { value: d1, label: "D-I average" },
-      show: (v) => `${(100 * v).toFixed(1)}%`,
-      from: 0.2,
-      hue: HUE.red,
-      footer: `Games between Division I teams, five games or more. · ${site}`,
-    }));
+    ], () => {
+      const made = (t: number) => by.get(t)!.reduce((n, r) => n + r.tm, 0) / by.get(t)!.reduce((n, r) => n + r.ta, 0);
+      const names = new Set(board.filter((x) => ctx.notable(x.t)).slice(1, 6).map((x) => x.t));
+      return scatterCard({
+        tag: "HOW MANY THREES, AND HOW WELL",
+        title: "Nobody lets it fly like Alabama",
+        subtitle: `Every Division I team: share of its shots from three, and how often they go in · through ${asOf}`,
+        points: board.map((x, i) => ({ label: i === 0 ? `${ctx.school(x.t)} ${pct(x.v)}` : ctx.school(x.t), x: x.v, y: made(x.t), lead: i === 0, name: names.has(x.t) })),
+        xLabel: "Share of shots taken from three",
+        yLabel: "Three-point percentage",
+        cross: { x: d1, y: rows.reduce((n, r) => n + r.tm, 0) / rows.reduce((n, r) => n + r.ta, 0), label: "Division I averages" },
+        show: pct,
+        hue: HUE.red,
+        footer: `Games between Division I teams, five games or more. ${board.length} teams. · ${site}`,
+      });
+    });
   }
 
   // ── 4. The team's weapon ──
@@ -212,15 +232,22 @@ export async function formats(o: Options) {
     add("p02-mcneil-threes", ctx.names.get(lead.p) === "Paul McNeil Jr." && lead.tm > board[1].tm, [
       `Paul McNeil Jr. (NC State) has made ${lead.tm} threes, the most in Division I.`,
       `He is ${lead.tm}/${lead.ta} from three: ${pct(lead.tm / lead.ta)}.`,
-    ], () => unitsCard({
-      tag: "NC STATE'S WEAPON",
-      title: "Nobody has made more threes than McNeil",
-      subtitle: `Every made three this season, one dot each · the eight leaders in Division I · through ${asOf}`,
-      rows: board.slice(0, 8).map((x, i) => ({ label: ctx.names.get(x.p)!, sub: `${short(ctx.school(x.team), 16)} · ${pct(x.tm / x.ta)}`, full: x.tm, part: 0, lead: i === 0 })),
-      fullLabel: "A made three",
-      partLabel: "",
-      footer: `Division I, every game in the play-by-play. · ${site}`,
-    }));
+    ], () => {
+      const mine = ev.shots.filter((x) => x.player_id === lead.p && x.score_value === 3);
+      const placed = mine.filter((x) => x.x != null && x.y != null);
+      const games = new Set(mine.map((x) => x.game_id)).size;
+      return courtCard({
+        tag: "NC STATE'S WEAPON",
+        title: "Nobody has made more threes than McNeil",
+        subtitle: `Every three Paul McNeil Jr. has taken this season · filled dots went in · through ${asOf}`,
+        shots: placed.map((x) => ({ x: x.x!, y: x.y!, made: x.made })),
+        big: String(lead.tm),
+        bigLabel: "Threes made, most in Division I",
+        rows: [["Attempts", String(lead.ta)], ["Percentage", pct(lead.tm / lead.ta)], ["Makes a game", (lead.tm / games).toFixed(1)], ["Next most in Division I", String(board[1].tm)], ["Games", String(games)]],
+        hue: HUE.magenta,
+        footer: `Every game in the play-by-play.${placed.length < mine.length ? ` ${mine.length - placed.length} shots have no location.` : ""} · ${site}`,
+      });
+    });
   }
   {
     const board = [...pl].map(([p, r]) => ({ p, ...r })).sort((a, b) => b.rim - a.rim);
@@ -228,15 +255,22 @@ export async function formats(o: Options) {
     add("p06-vokietaitis-at-the-rim", ctx.names.get(lead.p) === "Matas Vokietaitis" && lead.rim > board[1].rim, [
       `Matas Vokietaitis (Texas) has made ${lead.rim} shots at the rim, the most in Division I.`,
       `He is ${lead.rim}/${lead.rimA} there: ${pct(lead.rim / lead.rimA)}.`,
-    ], () => barsCard({
-      tag: "TEXAS'S WEAPON",
-      title: "Vokietaitis lives at the rim",
-      subtitle: `Made field goals in the restricted area, the ten leaders in Division I · through ${asOf}`,
-      rows: board.slice(0, 10).map((x, i) => ({ label: ctx.names.get(x.p)!, sub: `${short(ctx.school(x.team), 13)} · ${x.rim}/${x.rimA}`, value: x.rim, lead: i === 0 })),
-      show: (v) => String(v),
-      hue: HUE.orange,
-      footer: `Division I, every game in the play-by-play. · ${site}`,
-    }));
+    ], () => {
+      const mine = ev.shots.filter((x) => x.player_id === lead.p);
+      const placed = mine.filter((x) => x.x != null && x.y != null);
+      const fgm = mine.filter((x) => x.made).length;
+      return courtCard({
+        tag: "TEXAS'S WEAPON",
+        title: "Vokietaitis lives at the rim",
+        subtitle: `Every shot Matas Vokietaitis has taken this season · filled dots went in · through ${asOf}`,
+        shots: placed.map((x) => ({ x: x.x!, y: x.y!, made: x.made })),
+        big: String(lead.rim),
+        bigLabel: "Made at the rim, most in Division I",
+        rows: [["At the rim", `${lead.rim}/${lead.rimA}`], ["Percentage there", pct(lead.rim / lead.rimA)], ["Share of his shots at the rim", pct(lead.rimA / mine.length)], ["All field goals", `${fgm}/${mine.length}`], ["Next most in Division I", String(board[1].rim)]],
+        hue: HUE.orange,
+        footer: `Every game in the play-by-play. Shots from the same spot are spread apart.${placed.length < mine.length ? ` ${mine.length - placed.length} have no location.` : ""} · ${site}`,
+      });
+    });
   }
 
   const dir = join(process.cwd(), "tweet-previews", "formats");
