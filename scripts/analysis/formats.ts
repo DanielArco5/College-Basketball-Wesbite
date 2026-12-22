@@ -226,24 +226,27 @@ export async function formats(o: Options) {
     if (s.score_value === 3) (r.ta++, s.made && r.tm++);
     if (s.zone === "restricted_area") (r.rimA++, s.made && r.rim++);
   }
+  // A player is posted through his team: what share of the team's makes are his.
+  const teamThrees = (t: number) => ev.shots.filter((x) => x.team_id === t && x.score_value === 3 && x.made).length;
+  const teamRim = (t: number) => ev.shots.filter((x) => x.team_id === t && x.zone === "restricted_area" && x.made).length;
   {
     const board = [...pl].map(([p, r]) => ({ p, ...r })).sort((a, b) => b.tm - a.tm);
     const lead = board[0];
     add("p02-mcneil-threes", ctx.names.get(lead.p) === "Paul McNeil Jr." && lead.tm > board[1].tm, [
-      `Paul McNeil Jr. (NC State) has made ${lead.tm} threes, the most in Division I.`,
-      `He is ${lead.tm}/${lead.ta} from three: ${pct(lead.tm / lead.ta)}.`,
+      `NC State has the most prolific three-point shooter in the country: Paul McNeil Jr. has made ${lead.tm}, the most in Division I.`,
+      `He has ${pct(lead.tm / teamThrees(lead.team))} of NC State's made threes this season, shooting ${lead.tm}/${lead.ta} (${pct(lead.tm / lead.ta)}).`,
     ], () => {
       const mine = ev.shots.filter((x) => x.player_id === lead.p && x.score_value === 3);
       const placed = mine.filter((x) => x.x != null && x.y != null);
       const games = new Set(mine.map((x) => x.game_id)).size;
       return courtCard({
-        tag: "NC STATE'S WEAPON",
-        title: "Nobody has made more threes than McNeil",
-        subtitle: `Every three Paul McNeil Jr. has taken this season · filled dots went in · through ${asOf}`,
+        tag: "NC STATE · ITS WEAPON FROM THREE",
+        title: "NC State has the top three-point shooter",
+        subtitle: `Every three Paul McNeil Jr. has taken for NC State this season · filled dots went in · through ${asOf}`,
         shots: placed.map((x) => ({ x: x.x!, y: x.y!, made: x.made })),
         big: String(lead.tm),
         bigLabel: "Threes made, most in Division I",
-        rows: [["Attempts", String(lead.ta)], ["Percentage", pct(lead.tm / lead.ta)], ["Makes a game", (lead.tm / games).toFixed(1)], ["Next most in Division I", String(board[1].tm)], ["Games", String(games)]],
+        rows: [["Attempts", String(lead.ta)], ["Percentage", pct(lead.tm / lead.ta)], ["Makes a game", (lead.tm / games).toFixed(1)], ["Share of NC State's threes", pct(lead.tm / teamThrees(lead.team))], ["Next most in Division I", String(board[1].tm)]],
         hue: HUE.magenta,
         footer: `Every game in the play-by-play.${placed.length < mine.length ? ` ${mine.length - placed.length} shots have no location.` : ""} · ${site}`,
       });
@@ -253,20 +256,20 @@ export async function formats(o: Options) {
     const board = [...pl].map(([p, r]) => ({ p, ...r })).sort((a, b) => b.rim - a.rim);
     const lead = board[0];
     add("p06-vokietaitis-at-the-rim", ctx.names.get(lead.p) === "Matas Vokietaitis" && lead.rim > board[1].rim, [
-      `Matas Vokietaitis (Texas) has made ${lead.rim} shots at the rim, the most in Division I.`,
-      `He is ${lead.rim}/${lead.rimA} there: ${pct(lead.rim / lead.rimA)}.`,
+      `Texas has the most productive finisher in the country: Matas Vokietaitis has made ${lead.rim} shots at the rim, the most in Division I.`,
+      `He has ${pct(lead.rim / teamRim(lead.team))} of Texas's makes at the rim this season, shooting ${lead.rim}/${lead.rimA} there (${pct(lead.rim / lead.rimA)}).`,
     ], () => {
       const mine = ev.shots.filter((x) => x.player_id === lead.p);
       const placed = mine.filter((x) => x.x != null && x.y != null);
       const fgm = mine.filter((x) => x.made).length;
       return courtCard({
-        tag: "TEXAS'S WEAPON",
-        title: "Vokietaitis lives at the rim",
-        subtitle: `Every shot Matas Vokietaitis has taken this season · filled dots went in · through ${asOf}`,
+        tag: "TEXAS · ITS WEAPON AT THE RIM",
+        title: "Texas has the top finisher at the rim",
+        subtitle: `Every shot Matas Vokietaitis has taken for Texas this season · filled dots went in · through ${asOf}`,
         shots: placed.map((x) => ({ x: x.x!, y: x.y!, made: x.made })),
         big: String(lead.rim),
         bigLabel: "Made at the rim, most in Division I",
-        rows: [["At the rim", `${lead.rim}/${lead.rimA}`], ["Percentage there", pct(lead.rim / lead.rimA)], ["Share of his shots at the rim", pct(lead.rimA / mine.length)], ["All field goals", `${fgm}/${mine.length}`], ["Next most in Division I", String(board[1].rim)]],
+        rows: [["At the rim", `${lead.rim}/${lead.rimA}`], ["Percentage there", pct(lead.rim / lead.rimA)], ["Share of Texas's rim makes", pct(lead.rim / teamRim(lead.team))], ["All field goals", `${fgm}/${mine.length}`], ["Next most in Division I", String(board[1].rim)]],
         hue: HUE.orange,
         footer: `Every game in the play-by-play. Shots from the same spot are spread apart.${placed.length < mine.length ? ` ${mine.length - placed.length} have no location.` : ""} · ${site}`,
       });
