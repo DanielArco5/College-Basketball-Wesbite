@@ -1,0 +1,53 @@
+# ONE-TIME job, added Dec 25, 2026 at the owner's word: posts two approved
+# cards to X while the owner's laptop is closed. Vanderbilt at 12:15 PM ET
+# and North Carolina at 1:00 PM ET on Dec 25, 2026 (GitHub may start late).
+#
+# This is NOT the daily scheduled posting, which stays paused in daily.yml.
+# The year check stops it from ever firing again. Delete this file and
+# scripts/tweet/cards/queue/ once both posts are out.
+
+name: Holiday posts (one time)
+
+on:
+  schedule:
+    - cron: "15 17 25 12 *"
+    - cron: "0 18 25 12 *"
+
+concurrency: holiday-posts
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Only on Dec 25, 2026
+        id: gate
+        run: |
+          if [ "$(date -u +%F)" = "2026-12-25" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "Not Dec 25, 2026: doing nothing."; fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+        if: steps.gate.outputs.go == 'true'
+
+      - name: Post the card for this slot
+        if: steps.gate.outputs.go == 'true'
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          SLOT: ${{ github.event.schedule }}
+        run: |
+          case "$SLOT" in
+            "15 17 25 12 *") npx tsx scripts/tweet/cards/post-one.ts vanderbilt ;;
+            "0 18 25 12 *") npx tsx scripts/tweet/cards/post-one.ts north-carolina ;;
+            *) echo "Unknown slot '$SLOT': doing nothing." ;;
+          esac
